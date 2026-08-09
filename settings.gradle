@@ -2,6 +2,7 @@ rootProject.name = 'jphp'
 
 include 'jphp-runtime',
         'jphp-core',
+        'exts:jphp-zip-ext',
         'jphp-zend-ext',
         'jphp-json-ext',
         'jphp-xml-ext',
