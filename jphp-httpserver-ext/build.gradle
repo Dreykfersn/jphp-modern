@@ -1,5 +1,3 @@
-apply plugin: 'maven'
-
 def jettyVersion = '9.4.3.v20170317'
 
 configurations {
@@ -15,7 +13,7 @@ sourceSets {
 dependencies {
     provided project(':jphp-runtime')
 
-    compile "org.eclipse.jetty:jetty-server:${jettyVersion}"
-    compile "org.eclipse.jetty:jetty-security:${jettyVersion}"
-    compile "org.eclipse.jetty.websocket:websocket-server:${jettyVersion}"
+    api "org.eclipse.jetty:jetty-server:${jettyVersion}"
+    api "org.eclipse.jetty:jetty-security:${jettyVersion}"
+    api "org.eclipse.jetty.websocket:websocket-server:${jettyVersion}"
 }

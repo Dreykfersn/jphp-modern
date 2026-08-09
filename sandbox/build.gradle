@@ -1,16 +1,18 @@
 apply plugin: 'application'
 
-mainClassName = 'php.runtime.launcher.Launcher'
+application {
+    mainClass = 'php.runtime.launcher.Launcher'
+}
 
 sourceSets {
     main.resources.srcDirs = ['src']
 }
 
 dependencies {
-    compile project(':jphp-core')
-    compile project(':jphp-zend-ext')
-    compile project(':jphp-yaml-ext')
-    compile project(':jphp-xml-ext')
+    implementation project(':jphp-core')
+    implementation project(':jphp-zend-ext')
+    implementation project(':jphp-yaml-ext')
+    implementation project(':jphp-xml-ext')
     //compile project(':jphp-json-ext')
     //compile project(':jphp-jsoup-ext')
     //compile project(':jphp-gdx-ext')
@@ -19,9 +21,9 @@ dependencies {
     //compile project(':jphp-orientdb-ext')
     //compile project(':jphp-webserver-ext')
 
-    compile project(':jphp-debugger')
+    implementation project(':jphp-debugger')
 
-    compile 'org.xerial:sqlite-jdbc:3.8.7'
+    implementation 'org.xerial:sqlite-jdbc:3.8.7'
 }
 
 run {

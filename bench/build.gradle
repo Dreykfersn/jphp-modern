@@ -5,11 +5,13 @@ sourceSets {
 }
 
 dependencies {
-    compile project(':jphp-core')
-    compile project(':jphp-zend-ext')
+    implementation project(':jphp-core')
+    implementation project(':jphp-zend-ext')
 }
 
-mainClassName = 'php.runtime.launcher.Launcher'
+application {
+    mainClass = 'php.runtime.launcher.Launcher'
+}
 
 task bench(dependsOn: run) {
 }

@@ -1,53 +1,73 @@
-def javaVersion    = '1.8';
-def projectVersion = '0.9.3';
+import org.gradle.api.tasks.bundling.AbstractArchiveTask
+
+def projectVersion = '0.9.3'
+def publicationProjectNames = ['jphp-runtime', 'jphp-core'] as Set
+def defaultRepository = new File(rootDir, '../../.develnext/repository').canonicalFile
+def publicationRepository = providers.gradleProperty('develnextRepository')
+        .map { file(it).canonicalFile }
+        .getOrElse(defaultRepository)
 
 allprojects {
     apply plugin: 'idea'
-    apply plugin: 'signing'
-    apply plugin: 'java'
+    apply plugin: 'java-library'
 
-    project.group = 'org.develnext.jphp'
-    project.version = projectVersion
-    project.ext.isSnapshot = !Boolean.getBoolean("release");
-
-    if (project.ext.isSnapshot) {
-        version += '-SNAPSHOT'
-    }
+    group = 'org.develnext.jphp'
+    version = projectVersion + (Boolean.getBoolean('release') ? '' : '-SNAPSHOT')
 
     repositories {
-        mavenLocal()
         mavenCentral()
     }
 
-    task sourcesJar(type: Jar, dependsOn: 'classes') {
-        classifier = 'sources'
-        from sourceSets.main.allSource
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(25)
+        }
+
+        withSourcesJar()
     }
 
     configurations {
         provided
+        compileOnly.extendsFrom(provided)
     }
-
-    sourceSets {
-        main {
-            compileClasspath += configurations.provided
-        }
-    }
-}
-
-configure(subprojects) {
-    apply plugin: 'java'
-
-    sourceCompatibility = javaVersion
-    targetCompatibility = javaVersion
 
     sourceSets {
         main.java.srcDirs = ['src/main/java']
         main.resources.srcDirs = ['src/main/resources']
-
-        test.java.srcDirs = ["src/main/tests"]
-        test.resources.srcDirs = ["src/main/tests"]
+        test.java.srcDirs = ['src/main/tests']
+        test.resources.srcDirs = ['src/main/tests']
     }
 
-    [compileJava, compileTestJava, javadoc]*.options*.encoding = 'UTF-8'
+    tasks.withType(JavaCompile).configureEach {
+        options.release = 8
+        options.encoding = 'UTF-8'
+    }
+
+    tasks.withType(Test).configureEach {
+        jvmArgs '-Dfile.encoding=UTF-8'
+    }
+
+    tasks.withType(AbstractArchiveTask).configureEach {
+        preserveFileTimestamps = false
+        reproducibleFileOrder = true
+    }
+}
+
+configure(subprojects.findAll { it.name in publicationProjectNames }) {
+    apply plugin: 'maven-publish'
+
+    publishing {
+        publications {
+            mavenJava(MavenPublication) {
+                from components.java
+            }
+        }
+
+        repositories {
+            maven {
+                name = 'develnext'
+                url = uri(publicationRepository)
+            }
+        }
+    }
 }

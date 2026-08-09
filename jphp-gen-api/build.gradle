@@ -1,12 +1,12 @@
 
 task("genApi", dependsOn: "classes", type: JavaExec) {
     description = "Generate doc api"
-    main = "org.develnext.jphp.genapi.DocGenerator"
+    mainClass = "org.develnext.jphp.genapi.DocGenerator"
     classpath = sourceSets.main.runtimeClasspath
     workingDir = new File("../")
 }
 
 dependencies {
-    compile project(':jphp-core')
-    testCompile 'junit:junit:4.+'
+    api project(':jphp-core')
+    testImplementation 'junit:junit:4.12'
 }

@@ -1,3 +1,4 @@
+rootProject.name = 'jphp'
 
 include 'jphp-runtime',
         'jphp-core',
