@@ -1,7 +1,7 @@
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
 
 def projectVersion = '0.9.3'
-def publicationProjectNames = ['jphp-runtime', 'jphp-core'] as Set
+def publicationProjectNames = ['jphp-runtime', 'jphp-core', 'jphp-zip-ext'] as Set
 def defaultRepository = new File(rootDir, '../../.develnext/repository').canonicalFile
 def publicationRepository = providers.gradleProperty('develnextRepository')
         .map { file(it).canonicalFile }
