@@ -3,5 +3,5 @@ dependencies {
     compileOnly project(":jphp-runtime")
     compileOnly project(":exts:jphp-gui-ext")
 
-    api group: 'com.jfoenix', name: 'jfoenix', version: '1.9.1'
+    api group: 'com.jfoenix', name: 'jfoenix', version: '9.0.10'
 }

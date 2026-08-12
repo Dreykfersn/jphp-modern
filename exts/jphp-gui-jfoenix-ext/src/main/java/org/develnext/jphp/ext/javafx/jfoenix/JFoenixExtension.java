@@ -5,7 +5,6 @@ import javafx.scene.control.Tab;
 import org.develnext.jphp.ext.javafx.jfoenix.classes.*;
 import org.develnext.jphp.ext.javafx.jfoenix.event.JFXTabPaneEventProvider;
 import org.develnext.jphp.ext.javafx.jfoenix.support.JFXTabPaneFixed;
-import org.develnext.jphp.ext.javafx.jfoenix.support.JFXTextAreaFixed;
 import org.develnext.jphp.ext.javafx.support.EventProvider;
 import org.develnext.jphp.ext.javafx.support.event.TabEventProvider;
 import php.runtime.env.CompileScope;
@@ -32,7 +31,7 @@ public class JFoenixExtension extends Extension {
         registerWrapperClass(compileScope, JFXComboBox.class, UXMaterialComboBox.class);
         registerWrapperClass(compileScope, JFXTextField.class, UXMaterialTextField.class);
         registerWrapperClass(compileScope, JFXPasswordField.class, UXMaterialPasswordField.class);
-        registerWrapperClass(compileScope, JFXTextAreaFixed.class, UXMaterialTextArea.class);
+        registerWrapperClass(compileScope, JFXTextArea.class, UXMaterialTextArea.class);
         registerWrapperClass(compileScope, JFXProgressBar.class, UXMaterialProgressBar.class);
         registerWrapperClass(compileScope, JFXTabPaneFixed.class, UXMaterialTabPane.class);
         registerWrapperClass(compileScope, JFXColorPicker.class, UXMaterialColorPicker.class);
