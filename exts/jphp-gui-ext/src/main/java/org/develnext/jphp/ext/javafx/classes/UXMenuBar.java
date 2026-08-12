@@ -40,6 +40,8 @@ public class UXMenuBar extends UXControl {
     @Signature
     public void __construct() {
         __wrappedObject = new MenuBar();
-        getWrappedObject().setSkin(new FixMenuSkinBar(getWrappedObject()));
+        if (!JavaFXExtension.isJigsaw()) {
+            getWrappedObject().setSkin(new FixMenuSkinBar(getWrappedObject()));
+        }
     }
 }

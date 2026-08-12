@@ -30,7 +30,6 @@ public abstract class MetaNode extends Label {
         return false;
     }
 
-    @Override
     protected final boolean containsBounds(double localX, double localY) {
         return false;
     }
