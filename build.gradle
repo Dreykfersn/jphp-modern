@@ -1,7 +1,29 @@
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
 
+plugins {
+    id 'org.openjfx.javafxplugin' version '0.1.0' apply false
+}
+
 def projectVersion = '0.9.3'
-def publicationProjectNames = ['jphp-runtime', 'jphp-core', 'jphp-zip-ext'] as Set
+def publicationProjectNames = [
+        'jphp-runtime',
+        'jphp-core',
+        'jphp-zip-ext',
+        'jphp-graphic-ext',
+        'jphp-gui-ext',
+        'jphp-gui-desktop-ext',
+        'jphp-gui-systemtray-ext',
+        'jphp-gui-game-ext',
+        'jphp-gui-jfoenix-ext',
+        'jphp-parser-ext'
+] as Set
+def javafxModulesByProject = [
+        'jphp-gui-ext'          : ['javafx.controls', 'javafx.fxml', 'javafx.media', 'javafx.web', 'javafx.swing'],
+        'jphp-gui-desktop-ext'  : ['javafx.graphics', 'javafx.swing'],
+        'jphp-gui-systemtray-ext': ['javafx.graphics', 'javafx.swing'],
+        'jphp-gui-game-ext'     : ['javafx.controls'],
+        'jphp-gui-jfoenix-ext'  : ['javafx.controls']
+]
 def defaultRepository = new File(rootDir, '../../.develnext/repository').canonicalFile
 def publicationRepository = providers.gradleProperty('develnextRepository')
         .map { file(it).canonicalFile }
@@ -50,6 +72,19 @@ allprojects {
     tasks.withType(AbstractArchiveTask).configureEach {
         preserveFileTimestamps = false
         reproducibleFileOrder = true
+    }
+}
+
+configure(subprojects.findAll { javafxModulesByProject.containsKey(it.name) }) {
+    apply plugin: 'org.openjfx.javafxplugin'
+
+    javafx {
+        version = '26.0.1'
+        modules = javafxModulesByProject[project.name]
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.release = 25
     }
 }
 
