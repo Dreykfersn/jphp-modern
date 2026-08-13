@@ -17,6 +17,7 @@ def publicationProjectNames = [
         'jphp-debugger',
         'jphp-mail-ext',
         'jphp-jsoup-ext',
+        'jphp-httpserver-ext',
         'jphp-graphic-ext',
         'jphp-gui-ext',
         'jphp-gui-desktop-ext',
