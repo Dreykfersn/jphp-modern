@@ -132,7 +132,7 @@ public class TokenizerTest {
 
     @Test
     public void testComplexOperators() throws IOException {
-        Tokenizer tokenizer = new Tokenizer(new Context( "== >= <= === !== != && ||"));
+        Tokenizer tokenizer = new Tokenizer(new Context( "== >= <= === !== != && || |>"));
 
         assertTrue(tokenizer.nextToken() instanceof EqualExprToken);
         assertTrue(tokenizer.nextToken() instanceof GreaterOrEqualExprToken);
@@ -142,6 +142,7 @@ public class TokenizerTest {
         assertTrue(tokenizer.nextToken() instanceof BooleanNotEqualExprToken);
         assertTrue(tokenizer.nextToken() instanceof BooleanAndExprToken);
         assertTrue(tokenizer.nextToken() instanceof BooleanOrExprToken);
+        assertTrue(tokenizer.nextToken() instanceof PipeExprToken);
     }
 
     @Test

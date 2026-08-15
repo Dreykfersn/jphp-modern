@@ -43,6 +43,7 @@ public class TokenFinder {
         put("&&", BooleanAndExprToken.class);
         put("and", BooleanAnd2ExprToken.class);
         put("||", BooleanOrExprToken.class);
+        put("|>", PipeExprToken.class);
         put("or", BooleanOr2ExprToken.class);
         put("xor", BooleanXorExprToken.class);
         put("!", BooleanNotExprToken.class);

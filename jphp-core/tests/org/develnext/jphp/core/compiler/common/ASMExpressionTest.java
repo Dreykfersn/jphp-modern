@@ -4,6 +4,9 @@ import org.develnext.jphp.core.syntax.SyntaxAnalyzer;
 import org.develnext.jphp.core.tokenizer.Tokenizer;
 import org.develnext.jphp.core.tokenizer.token.expr.operator.LogicOperatorExprToken;
 import org.develnext.jphp.core.tokenizer.token.expr.operator.MulExprToken;
+import org.develnext.jphp.core.tokenizer.token.expr.operator.EqualExprToken;
+import org.develnext.jphp.core.tokenizer.token.expr.operator.PipeExprToken;
+import org.develnext.jphp.core.tokenizer.token.expr.operator.PlusExprToken;
 import org.develnext.jphp.core.tokenizer.token.expr.value.CallExprToken;
 import org.develnext.jphp.core.tokenizer.token.expr.value.IntegerExprToken;
 import org.develnext.jphp.core.tokenizer.token.stmt.ExprStmtToken;
@@ -80,6 +83,20 @@ public class ASMExpressionTest {
         ExprStmtToken expression = getASMExpression("(1 + 2) * 3").getResult();
         Assert.assertEquals(5, expression.getTokens().size());
         Assert.assertEquals("12+3*", expression.getWord());
+    }
+
+    @Test
+    public void testPhp85PipePriorityAndAssociation() {
+        ExprStmtToken precedence = getASMExpression("5 + 2 |> 'twice' == 14").getResult();
+        Assert.assertEquals(7, precedence.getTokens().size());
+        Assert.assertTrue(precedence.getTokens().get(2) instanceof PlusExprToken);
+        Assert.assertTrue(precedence.getTokens().get(4) instanceof PipeExprToken);
+        Assert.assertTrue(precedence.getTokens().get(6) instanceof EqualExprToken);
+
+        ExprStmtToken association = getASMExpression("1 |> 'twice' |> 'add_three'").getResult();
+        Assert.assertEquals(5, association.getTokens().size());
+        Assert.assertTrue(association.getTokens().get(2) instanceof PipeExprToken);
+        Assert.assertTrue(association.getTokens().get(4) instanceof PipeExprToken);
     }
 
     @Test

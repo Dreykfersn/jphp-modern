@@ -9,6 +9,7 @@ import org.develnext.jphp.core.compiler.jvm.misc.LocalVariable;
 import org.develnext.jphp.core.compiler.jvm.statement.expr.*;
 import org.develnext.jphp.core.compiler.jvm.statement.expr.operator.DynamicAccessCompiler;
 import org.develnext.jphp.core.compiler.jvm.statement.expr.operator.InstanceOfCompiler;
+import org.develnext.jphp.core.compiler.jvm.statement.expr.operator.PipeCompiler;
 import org.develnext.jphp.core.compiler.jvm.statement.expr.value.*;
 import org.develnext.jphp.core.tokenizer.TokenMeta;
 import org.develnext.jphp.core.tokenizer.token.OpenEchoTagToken;
@@ -128,6 +129,7 @@ public class ExpressionStmtCompiler extends StmtCompiler {
 
         // operation
         compilerRules.put(InstanceofExprToken.class, InstanceOfCompiler.class);
+        compilerRules.put(PipeExprToken.class, PipeCompiler.class);
         compilerRules.put(DynamicAccessAssignExprToken.class, DynamicAccessCompiler.class);
         compilerRules.put(DynamicAccessEmptyExprToken.class, DynamicAccessCompiler.class);
         compilerRules.put(DynamicAccessExprToken.class, DynamicAccessCompiler.class);
@@ -1061,6 +1063,23 @@ public class ExpressionStmtCompiler extends StmtCompiler {
             stackPop();
             i++;
         }
+    }
+
+    public void writePushSingleParameter(LocalVariable parameter) {
+        writePushSmallInt(1);
+        code.add(new TypeInsnNode(ANEWARRAY, Type.getInternalName(Memory.class)));
+        stackPop();
+        stackPush(Memory.Type.REFERENCE);
+
+        writePushDup();
+        writePushSmallInt(0);
+        writeVarLoad(parameter);
+        writePopBoxing(true, false);
+
+        code.add(new InsnNode(AASTORE));
+        stackPop();
+        stackPop();
+        stackPop();
     }
 
     public void writePushParameters(Collection<ExprStmtToken> parameters, Memory... additional) {
