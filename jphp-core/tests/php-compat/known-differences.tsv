@@ -1,2 +1,1 @@
 # id	fixture	php-version	layer	observed-jphp-difference
-php71-nullable-scalar-identity	baseline/nullable_types.php	7.1	TYPE_SYSTEM_RUNTIME	null returned through a nullable scalar declaration is not identical to null

@@ -11,11 +11,13 @@ import php.runtime.env.Context;
 import php.runtime.env.Environment;
 import php.runtime.Memory;
 import php.runtime.reflection.PropertyEntity;
+import php.runtime.reflection.support.TypeDescriptor;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.util.Arrays;
 
 @RunWith(JUnit4.class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
@@ -43,5 +45,25 @@ public class PropertyDumperTest {
         Assert.assertEquals(Memory.CONST_INT_5, copyEntity.getDefaultValue(null));
         Assert.assertTrue(copyEntity.isStatic());
         Assert.assertEquals(Modifier.PROTECTED, copyEntity.getModifier());
+    }
+
+    @Test
+    public void testTypedPropertyRoundTrip() throws IOException {
+        PropertyEntity property = new PropertyEntity(context);
+        property.setModifier(Modifier.PUBLIC);
+        property.setName("typed");
+        property.setTypeDescriptor(TypeDescriptor.intersection(Arrays.asList(
+                TypeDescriptor.className("LeftType"),
+                TypeDescriptor.className("RightType")
+        )));
+
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        propertyDumper.save(property, output);
+        PropertyEntity copy = propertyDumper.load(new ByteArrayInputStream(output.toByteArray()));
+
+        Assert.assertTrue(copy.isTyped());
+        Assert.assertTrue(copy.isUninitializedByDefault());
+        Assert.assertEquals(property.getTypeDescriptor(), copy.getTypeDescriptor());
+        Assert.assertEquals("LeftType&RightType", copy.getTypeDescriptor().toString());
     }
 }

@@ -12,11 +12,13 @@ import php.runtime.env.Context;
 import php.runtime.env.Environment;
 import php.runtime.reflection.MethodEntity;
 import php.runtime.reflection.ParameterEntity;
+import php.runtime.reflection.support.TypeDescriptor;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.util.Arrays;
 
 @RunWith(JUnit4.class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
@@ -76,5 +78,39 @@ public class MethodDumperTest {
         Assert.assertEquals("param1", copyEntity.getParameters()[0].getName());
         Assert.assertEquals(HintType.ARRAY, copyEntity.getParameters()[0].getType());
         Assert.assertEquals("param2", copyEntity.getParameters()[1].getName());
+    }
+
+    @Test
+    public void testStructuralTypesRoundTrip() throws IOException {
+        TypeDescriptor intersection = TypeDescriptor.intersection(Arrays.asList(
+                TypeDescriptor.className("LeftType"),
+                TypeDescriptor.className("RightType")
+        ));
+        TypeDescriptor dnf = TypeDescriptor.union(Arrays.asList(
+                intersection,
+                TypeDescriptor.className("FallbackType")
+        ));
+
+        ParameterEntity parameter = new ParameterEntity(context);
+        parameter.setName("value");
+        parameter.setTypeDescriptor(TypeDescriptor.union(Arrays.asList(
+                TypeDescriptor.builtin(HintType.INT),
+                TypeDescriptor.builtin(HintType.STRING)
+        )));
+
+        MethodEntity entity = new MethodEntity(context);
+        entity.setName("typed");
+        entity.setModifier(Modifier.PUBLIC);
+        entity.setReturnTypeDescriptor(dnf);
+        entity.setParameters(new ParameterEntity[]{parameter});
+
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        dumper.save(entity, output);
+        MethodEntity copy = dumper.load(new ByteArrayInputStream(output.toByteArray()));
+
+        Assert.assertEquals(dnf, copy.getReturnTypeDescriptor());
+        Assert.assertEquals("(LeftType&RightType)|FallbackType", copy.getReturnTypeDescriptor().toString());
+        Assert.assertEquals(parameter.getTypeDescriptor(), copy.getParameters()[0].getTypeDescriptor());
+        Assert.assertEquals("string|int", copy.getParameters()[0].getTypeDescriptor().toString());
     }
 }

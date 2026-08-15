@@ -7,3 +7,7 @@ php85-pipe-string-callable	php85/pipe_string_callable.php	8.5	LEXER_PARSER_COMPI
 php85-pipe-closure	php85/pipe_closure.php	8.5	LEXER_PARSER_COMPILER_RUNTIME
 php85-pipe-precedence	php85/pipe_precedence.php	8.5	PARSER_COMPILER_RUNTIME
 php85-pipe-call-argument	php85/pipe_call_argument.php	8.5	AST_COMPILER_RUNTIME
+php80-composite-types	types/composite_types.php	8.2	PARSER_AST_COMPILER_RUNTIME_REFLECTION
+php74-typed-properties	properties/typed_properties.php	7.4	PARSER_AST_COMPILER_RUNTIME_REFLECTION
+php71-nullable-scalar-identity	baseline/nullable_types.php	7.1	TYPE_SYSTEM_RUNTIME
+php80-match-expression	match/match_expression.php	8.0	LEXER_PARSER_AST_COMPILER_RUNTIME
