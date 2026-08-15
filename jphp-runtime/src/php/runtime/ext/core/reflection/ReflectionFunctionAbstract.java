@@ -212,10 +212,13 @@ abstract public class ReflectionFunctionAbstract extends Reflection {
             return Memory.NULL;
         }
 
-        String name = typeChecker.getSignature();
-        boolean isBuiltin = typeChecker.isBuiltin();
-
-        return ObjectMemory.valueOf(new ReflectionType(env, name, getEntity().isReturnTypeNullable(), isBuiltin));
+        php.runtime.reflection.support.TypeDescriptor descriptor = getEntity().getReturnTypeDescriptor();
+        if (descriptor == null) {
+            return ObjectMemory.valueOf(new ReflectionType(
+                    env, typeChecker.getSignature(), getEntity().isReturnTypeNullable(), typeChecker.isBuiltin()
+            ));
+        }
+        return ObjectMemory.valueOf(ReflectionType.valueOf(env, descriptor));
     }
 
     @Signature

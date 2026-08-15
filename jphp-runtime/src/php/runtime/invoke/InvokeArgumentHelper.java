@@ -296,7 +296,12 @@ public class InvokeArgumentHelper {
 
         String method = originMethodName == null ? originClassName : originClassName + "::" + originMethodName;
 
-        if (param.getTypeClass() == null) {
+        String requiredClass = param.getTypeClass();
+        if (requiredClass == null && param.getType() == HintType.SELF) {
+            requiredClass = originClassName;
+        }
+
+        if (requiredClass == null) {
             if (param.getTypeEnum() != null && param.getType() == HintType.ANY) {
                 Field[] fields = param.getTypeEnum().getFields();
                 String[] names = new String[fields.length];
@@ -334,7 +339,10 @@ public class InvokeArgumentHelper {
                         "Argument %s passed to %s() must be of the type %s, %s given, called in %s on line %d, position %d and defined",
                         index,
                         method,
-                        param.getType().toString(), given,
+                        param.getTypeDescriptor() == null
+                                ? param.getType().toString()
+                                : param.getTypeDescriptor().toString(),
+                        given,
 
                         trace.getFileName(),
                         trace.getStartLine() + 1,
@@ -342,7 +350,7 @@ public class InvokeArgumentHelper {
                 );
             }
         } else {
-            ClassEntity need = env.fetchClass(param.getTypeClass(), false);
+            ClassEntity need = env.fetchClass(requiredClass, false);
             String what = "";
             if (need == null || need.isClass()) {
                 what = "be an instance of";
@@ -350,7 +358,7 @@ public class InvokeArgumentHelper {
                 what = "implement interface";
             }
 
-            what = what + " " + param.getTypeClass();
+            what = what + " " + requiredClass;
 
             if (param.isNullableOrDefaultNull()) {
                 what += " or null";

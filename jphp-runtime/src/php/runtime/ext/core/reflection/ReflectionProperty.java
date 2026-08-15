@@ -9,6 +9,7 @@ import php.runtime.memory.ObjectMemory;
 import php.runtime.memory.StringMemory;
 import php.runtime.reflection.ClassEntity;
 import php.runtime.reflection.PropertyEntity;
+import php.runtime.reflection.support.TypeDescriptor;
 
 import static php.runtime.annotation.Reflection.*;
 
@@ -109,6 +110,30 @@ public class ReflectionProperty extends Reflection implements Reflector {
         return new StringMemory(entity.getName());
     }
 
+    @Signature
+    public Memory hasType(Environment env, Memory... args) {
+        return entity.isTyped() ? Memory.TRUE : Memory.FALSE;
+    }
+
+    @Signature
+    public Memory getType(Environment env, Memory... args) {
+        TypeDescriptor descriptor = entity.getTypeDescriptor();
+        return descriptor == null
+                ? Memory.NULL
+                : ObjectMemory.valueOf(ReflectionType.valueOf(env, descriptor));
+    }
+
+    @Signature(@Arg(value = "object", optional = @Optional(value = "NULL")))
+    public Memory isInitialized(Environment env, Memory... args) {
+        if (entity.isStatic()) {
+            return entity.getDefaultValue() != null ? Memory.TRUE : Memory.FALSE;
+        }
+        if (!args[0].isObject()) {
+            return Memory.FALSE;
+        }
+        return entity.isInitialized(args[0].toValue(ObjectMemory.class).value) ? Memory.TRUE : Memory.FALSE;
+    }
+
     @Signature(@Arg(value = "object", optional = @Optional(value = "NULL")))
     public Memory getValue(Environment env, Memory... args) throws Throwable {
         if (!hackAccess){
@@ -135,7 +160,7 @@ public class ReflectionProperty extends Reflection implements Reflector {
                     exception(env, "Static property %s::$%s cannot get a property value dynamically",
                             entity.getClazz().getName(), entity.getName());
 
-                return arg.toValue(ObjectMemory.class).getProperties().valueOfIndex(entity.getSpecificName());
+                return entity.getValue(env, env.trace(), arg.toValue(ObjectMemory.class).value);
             } else
                 exception(env, "Argument 1 must be object, given %s", arg.getRealType().toString());
         }
@@ -192,7 +217,7 @@ public class ReflectionProperty extends Reflection implements Reflector {
             entity.getClazz().getStaticProperty(env, env.trace(), entity.getName(), true, false, null, null, 0, false).assign(args[1]);
         } else {
             if (arg.isObject()){
-                arg.toValue(ObjectMemory.class).getProperties().refOfIndex(entity.getSpecificName()).assign(args[1]);
+                entity.assignValue(env, env.trace(), arg.toValue(ObjectMemory.class).value, entity.getSpecificName(), args[1]);
             } else
                 exception(env, "Argument 1 must be object, given %s", arg.getRealType().toString());
         }

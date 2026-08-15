@@ -11,6 +11,10 @@ import php.runtime.invoke.ObjectInvokeHelper;
 import php.runtime.lang.IObject;
 import php.runtime.memory.ArrayMemory;
 import php.runtime.reflection.support.Entity;
+import php.runtime.reflection.support.TypeChecker;
+import php.runtime.reflection.support.TypeDescriptor;
+import php.runtime.lang.exception.BaseError;
+import php.runtime.lang.exception.BaseTypeError;
 
 import java.lang.reflect.Field;
 
@@ -19,6 +23,7 @@ public class PropertyEntity extends Entity {
     protected ClassEntity trait;
     protected Modifier modifier = Modifier.PUBLIC;
     private Memory defaultValue;
+    private TypeDescriptor typeDescriptor;
     protected DocumentComment docComment;
 
     protected boolean isStatic;
@@ -92,6 +97,26 @@ public class PropertyEntity extends Entity {
 
     public void setDefaultValue(Memory defaultValue) {
         this.defaultValue = defaultValue;
+    }
+
+    public TypeDescriptor getTypeDescriptor() {
+        return typeDescriptor;
+    }
+
+    public void setTypeDescriptor(TypeDescriptor typeDescriptor) {
+        this.typeDescriptor = typeDescriptor;
+    }
+
+    public boolean isTyped() {
+        return typeDescriptor != null;
+    }
+
+    public boolean isUninitializedByDefault() {
+        return isTyped() && !isDefault;
+    }
+
+    public boolean isInitialized(IObject object) {
+        return object != null && object.getProperties().getByScalar(specificName) != null;
     }
 
     public Modifier getModifier() {
@@ -256,11 +281,33 @@ public class PropertyEntity extends Entity {
         propertyEntity.setTrace(trace);
         propertyEntity.setGetter(getter);
         propertyEntity.setSetter(setter);
+        propertyEntity.setTypeDescriptor(typeDescriptor);
         return propertyEntity;
     }
 
     public Memory assignValue(Environment env, TraceInfo trace, Object object, String name, Memory value) {
-        return ((IObject) object).getProperties().refOfIndex(name).assign(value);
+        Memory assigned = value;
+        if (typeDescriptor != null) {
+            TypeChecker checker = TypeChecker.of(typeDescriptor);
+            if (!checker.check(env, assigned, false, null)) {
+                assigned = checker.apply(env, assigned, false, false);
+            }
+            if (assigned == null || !checker.check(env, assigned, false, null)) {
+                String given = value.isObject()
+                        ? value.toValue(php.runtime.memory.ObjectMemory.class).getReflection().getName()
+                        : value.getRealType().toString();
+                env.exception(
+                        trace,
+                        BaseTypeError.class,
+                        "Cannot assign %s to property %s::$%s of type %s",
+                        given,
+                        clazz.getName(),
+                        getName(),
+                        typeDescriptor.toString()
+                );
+            }
+        }
+        return ((IObject) object).getProperties().refOfIndex(specificName).assign(assigned);
     }
 
     public Memory getStaticValue(Environment env, TraceInfo trace) {
@@ -280,6 +327,16 @@ public class PropertyEntity extends Entity {
         Memory result = props.getByScalar(specificName);
         if (result == null) {
             result = props.getByScalar(name);
+        }
+
+        if (result == null && isTyped()) {
+            env.exception(
+                    trace,
+                    BaseError.class,
+                    "Typed property %s::$%s must not be accessed before initialization",
+                    clazz.getName(),
+                    getName()
+            );
         }
 
         return result;

@@ -11,6 +11,8 @@ import php.runtime.memory.*;
 import php.runtime.reflection.ClassEntity;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
 
 abstract public class TypeChecker {
     abstract public String getSignature();
@@ -20,6 +22,10 @@ abstract public class TypeChecker {
     abstract public Memory apply(Environment env, Memory value, boolean nullable, boolean strict);
     public boolean isBuiltin() {
         return false;
+    }
+
+    public TypeDescriptor getTypeDescriptor() {
+        return TypeDescriptor.fromLegacy(this, false);
     }
 
     public static TypeChecker of(HintType type) {
@@ -36,6 +42,20 @@ abstract public class TypeChecker {
 
     public static TypeChecker ofEnum(Class<? extends Enum> enumClass) {
         return new EnumClass(enumClass);
+    }
+
+    public static TypeChecker of(TypeDescriptor descriptor) {
+        if (descriptor == null) {
+            return null;
+        }
+        switch (descriptor.getKind()) {
+            case BUILTIN:
+                return of(descriptor.getBuiltinType());
+            case CLASS:
+                return of(descriptor.getClassName());
+            default:
+                return new Structural(descriptor);
+        }
     }
 
     public static class Simple extends TypeChecker {
@@ -140,8 +160,128 @@ abstract public class TypeChecker {
                     }
 
                     return true;
+                case NULL:
+                    return value.isNull();
                 default:
                     return true;
+            }
+        }
+    }
+
+    public static class Structural extends TypeChecker {
+        private final TypeDescriptor descriptor;
+
+        public Structural(TypeDescriptor descriptor) {
+            this.descriptor = descriptor;
+        }
+
+        public TypeDescriptor getDescriptor() {
+            return descriptor;
+        }
+
+        @Override
+        public TypeDescriptor getTypeDescriptor() {
+            return descriptor;
+        }
+
+        @Override
+        public String getSignature() {
+            return descriptor.toString();
+        }
+
+        @Override
+        public String getHumanString() {
+            return "the type " + descriptor.toString();
+        }
+
+        @Override
+        public boolean isBuiltin() {
+            return descriptor.isBuiltin();
+        }
+
+        @Override
+        public boolean check(Environment env, Memory value, boolean nullable, String staticClassName) {
+            if (nullable && value.isNull()) {
+                return true;
+            }
+            return checkDescriptor(descriptor, env, value, staticClassName);
+        }
+
+        private boolean checkDescriptor(TypeDescriptor type, Environment env, Memory value, String staticClassName) {
+            switch (type.getKind()) {
+                case BUILTIN:
+                    return TypeChecker.of(type.getBuiltinType()).check(env, value, false, staticClassName);
+                case CLASS:
+                    return TypeChecker.of(type.getClassName()).check(env, value, false, staticClassName);
+                case NULLABLE:
+                    return value.isNull() || checkDescriptor(type.getNestedType(), env, value, staticClassName);
+                case UNION:
+                    for (TypeDescriptor member : type.getTypes()) {
+                        if (checkDescriptor(member, env, value, staticClassName)) {
+                            return true;
+                        }
+                    }
+                    return false;
+                case INTERSECTION:
+                    for (TypeDescriptor member : type.getTypes()) {
+                        if (!checkDescriptor(member, env, value, staticClassName)) {
+                            return false;
+                        }
+                    }
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        @Override
+        public Memory apply(Environment env, Memory value, boolean nullable, boolean strict) {
+            if ((nullable || descriptor.allowsNull()) && value.isNull()) {
+                return value;
+            }
+
+            List<TypeDescriptor> candidates = new ArrayList<TypeDescriptor>();
+            collectCoercionCandidates(descriptor, candidates);
+            for (TypeDescriptor candidate : candidates) {
+                if (!isScalarCoercible(value)) {
+                    continue;
+                }
+                TypeChecker checker = TypeChecker.of(candidate);
+                Memory result = checker == null ? null : checker.apply(env, value, false, strict);
+                if (result != null && checker.check(env, result, false, null)) {
+                    return result;
+                }
+            }
+            return null;
+        }
+
+        private boolean isScalarCoercible(Memory value) {
+            switch (value.getRealType()) {
+                case BOOL:
+                case INT:
+                case DOUBLE:
+                case STRING:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private void collectCoercionCandidates(TypeDescriptor type, List<TypeDescriptor> result) {
+            if (type.getKind() == TypeDescriptor.Kind.UNION) {
+                // PHP uses a stable scalar coercion preference rather than source order.
+                HintType[] order = new HintType[]{HintType.INT, HintType.DOUBLE, HintType.STRING, HintType.BOOLEAN};
+                for (HintType wanted : order) {
+                    for (TypeDescriptor member : type.getTypes()) {
+                        if (member.getKind() == TypeDescriptor.Kind.BUILTIN && member.getBuiltinType() == wanted) {
+                            result.add(member);
+                        }
+                    }
+                }
+            } else if (type.getKind() == TypeDescriptor.Kind.NULLABLE) {
+                collectCoercionCandidates(type.getNestedType(), result);
+            } else if (type.getKind() == TypeDescriptor.Kind.BUILTIN) {
+                result.add(type);
             }
         }
     }

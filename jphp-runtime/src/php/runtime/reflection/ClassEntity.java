@@ -914,6 +914,9 @@ ClassReader classReader;
 
         for (PropertyEntity property : getProperties()) {
             if (id == property.clazz.getId() && property.getGetter() == null) {
+                if (property.isUninitializedByDefault()) {
+                    continue;
+                }
                 props.putAsKeyString(
                         property.getSpecificName(),
                         property.getDefaultValue(env).toImmutable()
@@ -926,6 +929,9 @@ ClassReader classReader;
             long otherId = tmp.getId();
             for (PropertyEntity property : tmp.getProperties()) {
                 if (property.getClazz().getId() == otherId && property.getGetter() == null) {
+                    if (property.isUninitializedByDefault()) {
+                        continue;
+                    }
                     if (property.modifier != Modifier.PROTECTED || props.getByScalar(property.getName()) == null)
                         props.getByScalarOrCreate(
                                 property.getSpecificName(),
@@ -1249,7 +1255,7 @@ ClassReader classReader;
             if (callback != null)
                 memory = callback.invoke(value, memory);
 
-            if (entity instanceof CompilePropertyEntity) {
+            if (entity != null) {
                 return entity.assignValue(env, trace, object, property, memory);
             }
 
@@ -1322,7 +1328,11 @@ ClassReader classReader;
 
         ArrayMemory props = object.getProperties();
         if (props != null && accessFlag == 0) {
-            Memory tmp = entity == null ? props.getByScalar(property) : entity.getValue(env, trace, object);
+            Memory tmp = entity == null
+                    ? props.getByScalar(property)
+                    : (entity.isTyped() && !entity.isInitialized(object)
+                        ? null
+                        : entity.getValue(env, trace, object));
             if (tmp != null) {
                 return tmp.toBoolean() ? Memory.TRUE : Memory.NULL;
             } else
@@ -1374,7 +1384,11 @@ ClassReader classReader;
         Memory tmp = null;
 
         if (props != null && accessFlag == 0) {
-            tmp = entity == null ? props.getByScalar(property) : entity.getValue(env, trace, object);
+            tmp = entity == null
+                    ? props.getByScalar(property)
+                    : (entity.isTyped() && !entity.isInitialized(object)
+                        ? null
+                        : entity.getValue(env, trace, object));
         }
 
         if (tmp != null) {

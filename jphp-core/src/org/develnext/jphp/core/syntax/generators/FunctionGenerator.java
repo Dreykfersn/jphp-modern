@@ -18,6 +18,7 @@ import org.develnext.jphp.core.tokenizer.token.expr.operator.AssignExprToken;
 import org.develnext.jphp.core.tokenizer.token.stmt.*;
 
 import java.util.*;
+import php.runtime.reflection.support.TypeDescriptor;
 
 public class FunctionGenerator extends Generator<FunctionStmtToken> {
 
@@ -67,40 +68,17 @@ public class FunctionGenerator extends Generator<FunctionStmtToken> {
 
         NameToken hintTypeClass = null;
         HintType hintType = null;
+        TypeDescriptor typeDescriptor = null;
         boolean optional = false;
 
-        if (next instanceof ValueIfElseToken) {
-            optional = true;
-            next = nextToken(iterator);
-        }
-
-        if (next instanceof SelfExprToken) {
-            if (analyzer.getClazz() == null) {
-                unexpectedToken(next);
-            }
-
-            if ( !analyzer.getClazz().isTrait() ) {
-                next = analyzer.getClazz().getName();
-                hintTypeClass = analyzer.getRealName((NameToken) next);
-            } else {
-                hintType = HintType.SELF;
-            }
-
-            next = nextToken(iterator);
-        } else if (next instanceof NameToken){
-            String word = ((NameToken) next).getName().toLowerCase();
-            if (scalarTypeHints.contains(word)) {
-                hintType = HintType.of(word);
-            } else if (disallowScalarTypeHints.contains(word)) {
-                unexpectedToken(next, "valid type");
-            } else {
-                hintType = jphp_scalarTypeHints.contains(word) ? null : HintType.of(word);
-
-                if (hintType == null)
-                    hintTypeClass = analyzer.getRealName((NameToken)next);
-            }
-
-            next = nextToken(iterator);
+        if (next instanceof ValueIfElseToken || next instanceof SelfExprToken
+                || next instanceof NameToken || next instanceof NullExprToken
+                || isOpenedBrace(next, BraceExprToken.Kind.SIMPLE)) {
+            TypeHintGenerator.Result type = analyzer.generator(TypeHintGenerator.class)
+                    .parse(next, iterator, TypeHintGenerator.Usage.PARAMETER);
+            typeDescriptor = type.getDescriptor();
+            optional = typeDescriptor.allowsNull();
+            next = type.getNext();
         }
 
         if (next instanceof AmpersandRefToken){
@@ -144,6 +122,9 @@ public class FunctionGenerator extends Generator<FunctionStmtToken> {
         argument.setName(variable);
         argument.setHintType(hintType);
         argument.setHintTypeClass(hintTypeClass);
+        if (typeDescriptor != null) {
+            argument.setTypeDescriptor(typeDescriptor);
+        }
         argument.setReference(isReference);
         argument.setVariadic(isVariadic);
         argument.setValue(value);
@@ -173,48 +154,11 @@ public class FunctionGenerator extends Generator<FunctionStmtToken> {
         if (token instanceof ColonToken) {
             nextToken(iterator);
             Token next = nextToken(iterator);
-
-            if (next instanceof ValueIfElseToken) {
-                result.setReturnOptional(true);
-                next = nextToken(iterator);
-            }
-
-            HintType hintType;
-            NameToken hintTypeClass = null;
-
-            if (next instanceof SelfExprToken) {
-                if (analyzer.getClazz() == null) {
-                    result.setReturnHintType(HintType.SELF);
-                } else {
-                    if (analyzer.getClazz().isTrait()) {
-                        result.setReturnHintType(HintType.SELF);
-                    } else {
-                        result.setReturnHintTypeClass(new FulledNameToken(next.getMeta(), new ArrayList<Token>() {{
-                            if (analyzer.getClazz().getNamespace().getName() != null) {
-                                addAll(analyzer.getClazz().getNamespace().getName().getNames());
-                            }
-
-                            add(analyzer.getClazz().getName());
-                        }}));
-                    }
-                }
-            } else if (next instanceof NameToken){
-                String word = ((NameToken) next).getName().toLowerCase();
-                if (scalarTypeHints.contains(word)) {
-                    hintType = HintType.of(word);
-                } else {
-                    hintType = jphp_scalarTypeHints.contains(word) ? null : HintType.of(word);
-
-                    if (hintType == null) {
-                        hintTypeClass = analyzer.getRealName((NameToken) next);
-                    }
-                }
-
-                result.setReturnHintType(hintType);
-                result.setReturnHintTypeClass(hintTypeClass);
-            } else {
-                unexpectedToken(next, "name");
-            }
+            TypeHintGenerator.Result type = analyzer.generator(TypeHintGenerator.class)
+                    .parse(next, iterator, TypeHintGenerator.Usage.RETURN);
+            result.setReturnTypeDescriptor(type.getDescriptor());
+            result.setReturnOptional(type.getDescriptor().allowsNull());
+            iterator.previous();
         }
     }
 

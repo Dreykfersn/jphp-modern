@@ -10,6 +10,7 @@ import org.develnext.jphp.core.tokenizer.TokenType;
 import org.develnext.jphp.core.tokenizer.TokenMeta;
 import org.develnext.jphp.core.tokenizer.token.expr.value.NameToken;
 import org.develnext.jphp.core.tokenizer.token.expr.value.VariableExprToken;
+import php.runtime.reflection.support.TypeDescriptor;
 
 import java.util.*;
 
@@ -23,6 +24,7 @@ public class FunctionStmtToken extends StmtToken {
     protected boolean returnOptional;
     protected HintType returnHintType;
     protected NameToken returnHintTypeClass;
+    protected TypeDescriptor returnTypeDescriptor;
 
     protected List<ArgumentStmtToken> arguments;
     protected List<ArgumentStmtToken> uses;
@@ -307,6 +309,9 @@ public class FunctionStmtToken extends StmtToken {
 
     public void setReturnHintType(HintType returnHintType) {
         this.returnHintType = returnHintType;
+        if (returnHintType != null && returnHintType != HintType.ANY) {
+            this.returnTypeDescriptor = TypeDescriptor.builtin(returnHintType);
+        }
     }
 
     public NameToken getReturnHintTypeClass() {
@@ -315,6 +320,27 @@ public class FunctionStmtToken extends StmtToken {
 
     public void setReturnHintTypeClass(NameToken returnHintTypeClass) {
         this.returnHintTypeClass = returnHintTypeClass;
+        if (returnHintTypeClass != null) {
+            this.returnTypeDescriptor = TypeDescriptor.className(returnHintTypeClass.getName());
+        }
+    }
+
+    public TypeDescriptor getReturnTypeDescriptor() {
+        return returnTypeDescriptor;
+    }
+
+    public void setReturnTypeDescriptor(TypeDescriptor returnTypeDescriptor) {
+        this.returnTypeDescriptor = returnTypeDescriptor;
+        this.returnHintType = null;
+        this.returnHintTypeClass = null;
+        TypeDescriptor legacy = returnTypeDescriptor;
+        if (legacy != null && legacy.getKind() == TypeDescriptor.Kind.NULLABLE) {
+            this.returnOptional = true;
+            legacy = legacy.getNestedType();
+        }
+        if (legacy != null && legacy.getKind() == TypeDescriptor.Kind.BUILTIN) {
+            this.returnHintType = legacy.getBuiltinType();
+        }
     }
 
     public Map<String, LabelStmtToken> getLabels() {

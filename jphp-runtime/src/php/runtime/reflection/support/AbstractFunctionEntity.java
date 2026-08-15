@@ -21,6 +21,7 @@ abstract public class AbstractFunctionEntity extends Entity {
     protected boolean returnReference;
     protected ParameterEntity[] parameters;
     protected TypeChecker returnTypeChecker;
+    protected TypeDescriptor returnTypeDescriptor;
     protected boolean returnTypeNullable;
 
     protected Memory result;
@@ -182,10 +183,24 @@ abstract public class AbstractFunctionEntity extends Entity {
 
     public void setReturnTypeChecker(TypeChecker returnTypeChecker) {
         this.returnTypeChecker = returnTypeChecker;
+        this.returnTypeDescriptor = TypeDescriptor.fromLegacy(returnTypeChecker, returnTypeNullable);
     }
 
     public TypeChecker getReturnTypeChecker() {
         return returnTypeChecker;
+    }
+
+    public TypeDescriptor getReturnTypeDescriptor() {
+        if (returnTypeDescriptor == null) {
+            returnTypeDescriptor = TypeDescriptor.fromLegacy(returnTypeChecker, returnTypeNullable);
+        }
+        return returnTypeDescriptor;
+    }
+
+    public void setReturnTypeDescriptor(TypeDescriptor descriptor) {
+        this.returnTypeDescriptor = descriptor;
+        this.returnTypeChecker = TypeChecker.of(descriptor);
+        this.returnTypeNullable = descriptor != null && descriptor.allowsNull();
     }
 
     public boolean isReturnTypeNullable() {
@@ -194,28 +209,55 @@ abstract public class AbstractFunctionEntity extends Entity {
 
     public void setReturnTypeNullable(boolean returnTypeNullable) {
         this.returnTypeNullable = returnTypeNullable;
+        if (returnTypeDescriptor != null) {
+            if (returnTypeNullable) {
+                returnTypeDescriptor = TypeDescriptor.nullable(returnTypeDescriptor);
+                returnTypeChecker = TypeChecker.of(returnTypeDescriptor);
+            } else if (returnTypeDescriptor.getKind() == TypeDescriptor.Kind.NULLABLE) {
+                returnTypeDescriptor = returnTypeDescriptor.getNestedType();
+                returnTypeChecker = TypeChecker.of(returnTypeDescriptor);
+            }
+        }
     }
 
     public HintType getReturnType() {
-        return returnTypeChecker instanceof TypeChecker.Simple
-                ? ((TypeChecker.Simple) returnTypeChecker).getType() : null;
+        if (returnTypeChecker instanceof TypeChecker.Simple) {
+            return ((TypeChecker.Simple) returnTypeChecker).getType();
+        }
+        TypeDescriptor descriptor = getReturnTypeDescriptor();
+        if (descriptor != null && descriptor.getKind() == TypeDescriptor.Kind.NULLABLE) {
+            descriptor = descriptor.getNestedType();
+        }
+        return descriptor != null && descriptor.getKind() == TypeDescriptor.Kind.BUILTIN
+                ? descriptor.getBuiltinType()
+                : null;
     }
 
     public void setReturnType(HintType type) {
+        this.returnTypeDescriptor = null;
         this.returnTypeChecker = type == null ? null : TypeChecker.of(type);
     }
 
     public String getReturnTypeClass() {
-        return returnTypeChecker instanceof TypeChecker.ClassName
-                ? ((TypeChecker.ClassName) returnTypeChecker).getTypeClass() : null;
+        if (returnTypeChecker instanceof TypeChecker.ClassName) {
+            return ((TypeChecker.ClassName) returnTypeChecker).getTypeClass();
+        }
+        TypeDescriptor descriptor = getReturnTypeDescriptor();
+        if (descriptor != null && descriptor.getKind() == TypeDescriptor.Kind.NULLABLE) {
+            descriptor = descriptor.getNestedType();
+        }
+        return descriptor != null && descriptor.getKind() == TypeDescriptor.Kind.CLASS
+                ? descriptor.getClassName()
+                : null;
     }
 
     public String getReturnTypeClassLower() {
-        return returnTypeChecker instanceof TypeChecker.ClassName
-                ? ((TypeChecker.ClassName) returnTypeChecker).getTypeClassLower() : null;
+        String returnTypeClass = getReturnTypeClass();
+        return returnTypeClass == null ? null : returnTypeClass.toLowerCase();
     }
 
     public void setReturnTypeClass(String returnTypeClass) {
+        this.returnTypeDescriptor = null;
         this.returnTypeChecker = TypeChecker.of(returnTypeClass);
     }
 }

@@ -7,6 +7,8 @@ import php.runtime.loader.dump.io.DumpInputStream;
 import php.runtime.loader.dump.io.DumpOutputStream;
 import php.runtime.reflection.FunctionEntity;
 import php.runtime.reflection.ParameterEntity;
+import php.runtime.reflection.support.TypeDescriptor;
+import php.runtime.reflection.support.TypeDescriptorCodec;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -63,7 +65,7 @@ public class FunctionDumper extends Dumper<FunctionEntity> {
             data.writeRawData(null);
         }
 
-        data.writeRawData(null);
+        data.writeRawData(TypeDescriptorCodec.encode(entity.getReturnTypeDescriptor()));
     }
 
     @Override
@@ -106,7 +108,10 @@ public class FunctionDumper extends Dumper<FunctionEntity> {
         }
 
         entity.setData(data.readRawData(Integer.MAX_VALUE));
-        data.readRawData();
+        TypeDescriptor returnType = TypeDescriptorCodec.decode(data.readRawData());
+        if (returnType != null) {
+            entity.setReturnTypeDescriptor(returnType);
+        }
 
         return entity;
     }

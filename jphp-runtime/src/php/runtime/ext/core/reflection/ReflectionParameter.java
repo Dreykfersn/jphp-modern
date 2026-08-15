@@ -130,9 +130,13 @@ public class ReflectionParameter extends Reflection implements Reflector {
             return Memory.NULL;
         }
 
-        return ObjectMemory.valueOf(new ReflectionType(
-                env, typeChecker.getSignature(), entity.isNullableOrDefaultNull(), typeChecker.isBuiltin()
-        ));
+        php.runtime.reflection.support.TypeDescriptor descriptor = entity.getTypeDescriptor();
+        if (descriptor == null) {
+            return ObjectMemory.valueOf(new ReflectionType(
+                    env, typeChecker.getSignature(), entity.isNullableOrDefaultNull(), typeChecker.isBuiltin()
+            ));
+        }
+        return ObjectMemory.valueOf(ReflectionType.valueOf(env, descriptor));
     }
 
     @Signature

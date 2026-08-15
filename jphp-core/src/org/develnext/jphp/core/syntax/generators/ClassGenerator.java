@@ -20,6 +20,7 @@ import php.runtime.env.Package;
 import php.runtime.exceptions.ParseException;
 import php.runtime.exceptions.support.ErrorType;
 import php.runtime.reflection.ClassEntity;
+import php.runtime.reflection.support.TypeDescriptor;
 
 import java.util.*;
 
@@ -146,7 +147,8 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
 
     protected List<ClassVarStmtToken> processProperty(ClassStmtToken clazz, VariableExprToken current,
                                                       List<Token> modifiers,
-                                                      ListIterator<Token> iterator){
+                                                      ListIterator<Token> iterator,
+                                                      TypeDescriptor typeDescriptor){
         Token next = current;
         Token prev = null;
         Set<VariableExprToken> variables = new LinkedHashSet<VariableExprToken>();
@@ -215,12 +217,21 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
             classVar.setValue(initValues.get(i));
             classVar.setVariable(variable);
             classVar.setClazz(clazz);
+            classVar.setTypeDescriptor(typeDescriptor);
 
             result.add(classVar);
             i++;
         }
 
         return result;
+    }
+
+    protected boolean isPropertyTypeStart(Token token) {
+        return token instanceof NameToken
+                || token instanceof SelfExprToken
+                || token instanceof NullExprToken
+                || token instanceof org.develnext.jphp.core.tokenizer.token.expr.operator.ValueIfElseToken
+                || isOpenedBrace(token, BraceExprToken.Kind.SIMPLE);
     }
 
     protected void processUse(ClassStmtToken result, ListIterator<Token> iterator) {
@@ -430,7 +441,7 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
                         }
 
                         List<ClassVarStmtToken> vars = processProperty(
-                                result, (VariableExprToken) current, modifiers, iterator
+                                result, (VariableExprToken) current, modifiers, iterator, null
                         );
 
                         if (lastComment != null) {
@@ -438,6 +449,26 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
                                 var.setDocComment(lastComment);
                             }
 
+                            lastComment = null;
+                        }
+
+                        properties.addAll(vars);
+                        modifiers.clear();
+                    } else if (isPropertyTypeStart(current)) {
+                        TypeHintGenerator.Result type = analyzer.generator(TypeHintGenerator.class)
+                                .parse(current, iterator, TypeHintGenerator.Usage.PROPERTY);
+                        if (!(type.getNext() instanceof VariableExprToken)) {
+                            unexpectedToken(type.getNext(), "property variable");
+                        }
+
+                        List<ClassVarStmtToken> vars = processProperty(
+                                result, (VariableExprToken) type.getNext(), modifiers, iterator, type.getDescriptor()
+                        );
+
+                        if (lastComment != null) {
+                            for (ClassVarStmtToken var : vars) {
+                                var.setDocComment(lastComment);
+                            }
                             lastComment = null;
                         }
 

@@ -113,6 +113,7 @@ public class SyntaxAnalyzer {
         // non-automatic
         generators.add(new SimpleExprGenerator(this));
         generators.add(new BodyGenerator(this));
+        generators.add(new TypeHintGenerator(this));
 
         generators.add(new ExprGenerator(this));
         for (Generator generator : generators)

@@ -453,7 +453,9 @@ public class MethodStmtCompiler extends StmtCompiler<MethodEntity> {
             entity.setImmutable(statement.getArguments().isEmpty());
             entity.setGeneratorEntity(generatorEntity);
 
-            if (statement.getReturnHintTypeClass() != null) {
+            if (statement.getReturnTypeDescriptor() != null) {
+                entity.setReturnTypeDescriptor(statement.getReturnTypeDescriptor());
+            } else if (statement.getReturnHintTypeClass() != null) {
                 entity.setReturnTypeChecker(TypeChecker.of(statement.getReturnHintTypeClass().getName()));
             } else if (statement.getReturnHintType() != null) {
                 entity.setReturnTypeChecker(TypeChecker.of(statement.getReturnHintType()));
@@ -487,10 +489,14 @@ public class MethodStmtCompiler extends StmtCompiler<MethodEntity> {
 
                 parameter.setVariadic(argument.isVariadic());
 
-                parameter.setType(argument.getHintType());
+                if (argument.getTypeDescriptor() != null) {
+                    parameter.setTypeDescriptor(argument.getTypeDescriptor());
+                } else {
+                    parameter.setType(argument.getHintType());
 
-                if (argument.getHintTypeClass() != null) {
-                    parameter.setTypeClass(argument.getHintTypeClass().getName());
+                    if (argument.getHintTypeClass() != null) {
+                        parameter.setTypeClass(argument.getHintTypeClass().getName());
+                    }
                 }
 
                 ExpressionStmtCompiler expressionStmtCompiler = new ExpressionStmtCompiler(compiler);

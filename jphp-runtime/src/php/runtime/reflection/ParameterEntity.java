@@ -15,6 +15,7 @@ import php.runtime.memory.support.MemoryOperation;
 import php.runtime.reflection.support.Entity;
 import php.runtime.reflection.support.ReflectionUtils;
 import php.runtime.reflection.support.TypeChecker;
+import php.runtime.reflection.support.TypeDescriptor;
 import php.runtime.util.JVMStackTracer;
 
 public class ParameterEntity extends Entity {
@@ -30,6 +31,7 @@ public class ParameterEntity extends Entity {
 
     protected boolean isReference;
     protected TypeChecker typeChecker;
+    protected TypeDescriptor typeDescriptor;
 
     protected TypeHintingChecker typeHintingChecker;
 
@@ -80,21 +82,55 @@ public class ParameterEntity extends Entity {
 
     public void setTypeChecker(TypeChecker typeChecker) {
         this.typeChecker = typeChecker;
+        this.typeDescriptor = TypeDescriptor.fromLegacy(typeChecker, nullable);
+    }
+
+    public TypeDescriptor getTypeDescriptor() {
+        if (typeDescriptor == null) {
+            typeDescriptor = TypeDescriptor.fromLegacy(typeChecker, nullable);
+        }
+        return typeDescriptor;
+    }
+
+    public void setTypeDescriptor(TypeDescriptor typeDescriptor) {
+        this.typeDescriptor = typeDescriptor;
+        this.typeChecker = TypeChecker.of(typeDescriptor);
+        this.nullable = typeDescriptor != null && typeDescriptor.allowsNull();
     }
 
     public HintType getType() {
-        return typeChecker instanceof TypeChecker.Simple ? ((TypeChecker.Simple) typeChecker).getType() : HintType.ANY;
+        if (typeChecker instanceof TypeChecker.Simple) {
+            return ((TypeChecker.Simple) typeChecker).getType();
+        }
+        TypeDescriptor descriptor = getTypeDescriptor();
+        if (descriptor != null && descriptor.getKind() == TypeDescriptor.Kind.NULLABLE) {
+            descriptor = descriptor.getNestedType();
+        }
+        return descriptor != null && descriptor.getKind() == TypeDescriptor.Kind.BUILTIN
+                ? descriptor.getBuiltinType()
+                : HintType.ANY;
     }
 
     public String getTypeClass() {
-        return typeChecker instanceof TypeChecker.ClassName ? ((TypeChecker.ClassName) typeChecker).getTypeClass() : null;
+        if (typeChecker instanceof TypeChecker.ClassName) {
+            return ((TypeChecker.ClassName) typeChecker).getTypeClass();
+        }
+        TypeDescriptor descriptor = getTypeDescriptor();
+        if (descriptor != null && descriptor.getKind() == TypeDescriptor.Kind.NULLABLE) {
+            descriptor = descriptor.getNestedType();
+        }
+        return descriptor != null && descriptor.getKind() == TypeDescriptor.Kind.CLASS
+                ? descriptor.getClassName()
+                : null;
     }
 
     public String getTypeClassLower() {
-        return typeChecker instanceof TypeChecker.ClassName ? ((TypeChecker.ClassName) typeChecker).getTypeClassLower() : null;
+        String typeClass = getTypeClass();
+        return typeClass == null ? null : typeClass.toLowerCase();
     }
 
     public void setType(HintType type) {
+        this.typeDescriptor = null;
         this.typeChecker = type == null ? null : TypeChecker.of(type);
     }
 
@@ -108,9 +144,19 @@ public class ParameterEntity extends Entity {
 
     public void setNullable(boolean nullable) {
         this.nullable = nullable;
+        if (typeDescriptor != null) {
+            if (nullable) {
+                typeDescriptor = TypeDescriptor.nullable(typeDescriptor);
+                typeChecker = TypeChecker.of(typeDescriptor);
+            } else if (typeDescriptor.getKind() == TypeDescriptor.Kind.NULLABLE) {
+                typeDescriptor = typeDescriptor.getNestedType();
+                typeChecker = TypeChecker.of(typeDescriptor);
+            }
+        }
     }
 
     public void setTypeClass(String typeClass) {
+        this.typeDescriptor = null;
         typeChecker = typeClass == null ? null : TypeChecker.of(typeClass);
     }
 
@@ -121,11 +167,13 @@ public class ParameterEntity extends Entity {
             throw new CriticalException("Support only wrapper classes");
         }
 
+        typeDescriptor = null;
         typeChecker = TypeChecker.of(ReflectionUtils.getClassName(baseWrapper));
     }
 
     public void setType(String type) {
         HintType _type = HintType.of(type);
+        this.typeDescriptor = null;
         this.typeChecker = _type == null ? null : TypeChecker.of(_type);
     }
 
@@ -134,6 +182,7 @@ public class ParameterEntity extends Entity {
     }
 
     public void setTypeEnum(Class<? extends Enum> typeEnum) {
+        this.typeDescriptor = null;
         this.typeChecker = typeEnum == null ? null : TypeChecker.ofEnum(typeEnum);
     }
 
@@ -223,7 +272,7 @@ public class ParameterEntity extends Entity {
     public Memory applyTypeHinting(Environment env, Memory value, boolean strict) {
         if (typeChecker != null) {
             return typeChecker.apply(
-                    env, value, nullable || (defaultValue != null && defaultValue.isNotNull()), strict
+                    env, value, nullable || (defaultValue != null && defaultValue.isNull()), strict
             );
         }
 
@@ -258,7 +307,8 @@ public class ParameterEntity extends Entity {
         StringBuilder sb = new StringBuilder();
 
         if (typeChecker != null) {
-            String signature = typeChecker.getSignature();
+            TypeDescriptor descriptor = getTypeDescriptor();
+            String signature = descriptor == null ? typeChecker.getSignature() : descriptor.toString();
 
             if (signature != null && !signature.isEmpty()) {
                 sb.append(signature).append(" ");
@@ -306,7 +356,9 @@ public class ParameterEntity extends Entity {
 
         if (isReference != that.isReference) return false;
         if (clazz != null ? !clazz.equals(that.clazz) : that.clazz != null) return false;
-        return getType() == that.getType();
+        TypeDescriptor descriptor = getTypeDescriptor();
+        TypeDescriptor thatDescriptor = that.getTypeDescriptor();
+        return descriptor != null ? descriptor.equals(thatDescriptor) : getType() == that.getType();
 
     }
 
@@ -315,7 +367,8 @@ public class ParameterEntity extends Entity {
         int result = super.hashCode();
         result = 31 * result + (clazz != null ? clazz.hashCode() : 0);
         result = 31 * result + (isReference ? 1 : 0);
-        result = 31 * result + (getType() != null ? getType().hashCode() : 0);
+        TypeDescriptor descriptor = getTypeDescriptor();
+        result = 31 * result + (descriptor != null ? descriptor.hashCode() : (getType() != null ? getType().hashCode() : 0));
         return result;
     }
 }

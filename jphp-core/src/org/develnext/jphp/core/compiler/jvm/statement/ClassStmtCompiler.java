@@ -31,6 +31,7 @@ import php.runtime.exceptions.support.ErrorType;
 import php.runtime.invoke.cache.*;
 import php.runtime.lang.BaseObject;
 import php.runtime.reflection.*;
+import php.runtime.reflection.support.TypeChecker;
 import php.runtime.reflection.helper.GeneratorEntity;
 
 import java.io.IOException;
@@ -357,7 +358,9 @@ public class ClassStmtCompiler extends StmtCompiler<ClassEntity> {
             // PROPERTIES
             for (ClassVarStmtToken property : statement.getProperties()) {
                 ExpressionStmtCompiler expressionStmtCompiler = new ExpressionStmtCompiler(methodCompiler, null);
-                Memory value = Memory.NULL;
+                Memory value = property.getTypeDescriptor() != null && property.getValue() == null
+                        ? null
+                        : Memory.NULL;
                 if (property.getValue() != null)
                     value = expressionStmtCompiler.writeExpression(property.getValue(), true, true, false);
 
@@ -368,6 +371,26 @@ public class ClassStmtCompiler extends StmtCompiler<ClassEntity> {
                 prop.setDefaultValue(value);
                 prop.setDefault(property.getValue() != null);
                 prop.setTrace(property.toTraceInfo(compiler.getContext()));
+                prop.setTypeDescriptor(property.getTypeDescriptor());
+
+                if (value != null && property.getTypeDescriptor() != null) {
+                    TypeChecker checker = TypeChecker.of(property.getTypeDescriptor());
+                    if (!checker.check(compiler.getEnvironment(), value, false, null)) {
+                        Memory coerced = checker.apply(compiler.getEnvironment(), value, false, false);
+                        if (coerced == null || !checker.check(compiler.getEnvironment(), coerced, false, null)) {
+                            compiler.getEnvironment().error(
+                                    property.toTraceInfo(compiler.getContext()),
+                                    ErrorType.E_COMPILE_ERROR,
+                                    "Default value for property %s::$%s does not match declared type %s",
+                                    entity.getName(),
+                                    property.getVariable().getName(),
+                                    property.getTypeDescriptor().toString()
+                            );
+                        }
+                        value = coerced;
+                        prop.setDefaultValue(value);
+                    }
+                }
 
                 if (property.getDocComment() != null) {
                     prop.setDocComment(new DocumentComment(property.getDocComment().getComment()));

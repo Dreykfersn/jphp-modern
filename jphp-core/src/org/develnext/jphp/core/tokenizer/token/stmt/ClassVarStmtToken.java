@@ -5,6 +5,7 @@ import php.runtime.common.Modifier;
 import org.develnext.jphp.core.tokenizer.TokenType;
 import org.develnext.jphp.core.tokenizer.TokenMeta;
 import org.develnext.jphp.core.tokenizer.token.expr.value.VariableExprToken;
+import php.runtime.reflection.support.TypeDescriptor;
 
 public class ClassVarStmtToken extends StmtToken {
     private boolean isStatic;
@@ -14,6 +15,7 @@ public class ClassVarStmtToken extends StmtToken {
     private ExprStmtToken value;
     private CommentToken docComment;
     private ClassStmtToken clazz;
+    private TypeDescriptor typeDescriptor;
 
     public ClassVarStmtToken(TokenMeta meta) {
         super(meta, TokenType.T_VAR);
@@ -65,5 +67,13 @@ public class ClassVarStmtToken extends StmtToken {
 
     public void setClazz(ClassStmtToken clazz) {
         this.clazz = clazz;
+    }
+
+    public TypeDescriptor getTypeDescriptor() {
+        return typeDescriptor;
+    }
+
+    public void setTypeDescriptor(TypeDescriptor typeDescriptor) {
+        this.typeDescriptor = typeDescriptor;
     }
 }
