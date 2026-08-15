@@ -16,8 +16,4 @@ public class PipeExprToken extends OperatorExprToken {
         return 65;
     }
 
-    @Override
-    public boolean isSide() {
-        return false;
-    }
 }

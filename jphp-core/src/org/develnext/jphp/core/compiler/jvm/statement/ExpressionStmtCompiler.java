@@ -2913,16 +2913,17 @@ public class ExpressionStmtCompiler extends StmtCompiler {
     }
 
     Memory writeOperator(OperatorExprToken operator, boolean returnValue, boolean writeOpcode) {
-        if (writeOpcode) {
-            BaseExprCompiler compiler = (BaseExprCompiler) getCompiler(operator.getClass());
-            if (compiler != null) {
-                if (writeOpcode) {
-                    writeLineNumber(operator);
-                }
-
-                compiler.write(operator, returnValue);
+        BaseExprCompiler compiler = (BaseExprCompiler) getCompiler(operator.getClass());
+        if (compiler != null) {
+            // A custom compiler owns the operator semantics. During the
+            // immutable-analysis pass there is deliberately no result to fold.
+            if (!writeOpcode) {
                 return null;
             }
+
+            writeLineNumber(operator);
+            compiler.write(operator, returnValue);
+            return null;
         }
 
         if (operator instanceof LogicOperatorExprToken) {

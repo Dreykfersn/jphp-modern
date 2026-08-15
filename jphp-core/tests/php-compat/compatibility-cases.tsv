@@ -6,3 +6,4 @@ php80-string-boundaries	php80/string_boundaries.php	8.0	STDLIB
 php85-pipe-string-callable	php85/pipe_string_callable.php	8.5	LEXER_PARSER_COMPILER_RUNTIME
 php85-pipe-closure	php85/pipe_closure.php	8.5	LEXER_PARSER_COMPILER_RUNTIME
 php85-pipe-precedence	php85/pipe_precedence.php	8.5	PARSER_COMPILER_RUNTIME
+php85-pipe-call-argument	php85/pipe_call_argument.php	8.5	AST_COMPILER_RUNTIME
