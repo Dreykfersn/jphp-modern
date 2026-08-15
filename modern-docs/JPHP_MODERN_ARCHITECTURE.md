@@ -23,24 +23,32 @@ The Phase 9 pipe path is:
 `PipeCompiler` stores the left value in a compiler temporary before evaluating
 the right callable. This preserves PHP's left-to-right observable evaluation.
 
+Phase 9.1 adds two structural paths:
+
+- declarations -> `TypeHintGenerator` -> `TypeDescriptor` -> entity metadata ->
+  `TypeChecker.Structural` -> reflection and versioned dump raw-data;
+- `match` -> `MatchExprToken` with explicit arms -> `MatchValueCompiler` ->
+  strict `Memory.identical` branches and `UnhandledMatchError`.
+
 ## Audit findings by layer
 
 - **Lexer:** deterministic hand-written scanner; operators up to three
   characters; modern keywords/operators are largely absent.
 - **Parser:** generator-based and extensible for bounded syntax families. A
   total rewrite is not justified for the pipe operator.
-- **Expression model:** adequate for ordinary prefix/binary operators. It is
-  not adequate for `match`, named arguments or property hooks without new
-  structured nodes.
-- **Type model:** one `HintType` or one class name per declaration. Union,
-  intersection and DNF types require a structural type descriptor shared by
-  compiler runtime dumps reflection and future tooling.
+- **Expression model:** ordinary prefix/binary operators remain postfix tokens;
+  `match` demonstrates the structured-node route required by non-binary modern
+  expressions. Named arguments and property hooks still need dedicated models.
+- **Type model:** `TypeDescriptor` represents built-in, class, nullable, union,
+  intersection, and DNF trees. Legacy `HintType` and class-name accessors remain
+  available for simple declarations.
 - **Compiler:** typed statement compilers emit JVM bytecode. Pipe is lowered at
   compile time and adds no general runtime mode.
 - **Runtime:** dynamic `Memory` values and `InvokeHelper` already support
   callable strings closures arrays and invokable objects.
-- **Reflection:** exposes historical single types and closures but has no PHP
-  attribute or composite-type metadata.
+- **Reflection:** composite declarations retain structure through
+  `ReflectionNamedType`, `ReflectionUnionType`, and
+  `ReflectionIntersectionType`. PHP attributes remain unsupported.
 - **Extensions:** Java annotation metadata is an internal extension mechanism;
   it is not PHP 8 attribute syntax.
 
@@ -72,6 +80,6 @@ Future work is grouped by architecture rather than release chronology:
 9. standard library;
 10. optional extensions.
 
-Composite types and legacy dynamic-property behavior are explicit design gates.
-They must not be switched globally without an extension and DevelNext impact
-decision.
+Legacy dynamic-property behavior remains an explicit design gate and is not
+switched globally. Structural types coexist with legacy extension metadata via
+adapters; no language profile was needed for the implemented semantics.

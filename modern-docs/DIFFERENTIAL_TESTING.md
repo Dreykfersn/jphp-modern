@@ -21,7 +21,10 @@ in `jphp-core/tests/php-compat/compatibility-cases.tsv` and compares:
 - stderr;
 - normalized path/line-ending representation.
 
-Fixtures are organized by baseline or PHP version. Known semantic differences
+The Phase 9.1 suite contains 12 fixtures: the original eight baseline/stdlib/
+pipe cases plus composite types, typed properties, nullable scalar identity,
+and match expressions. Fixtures are organized by semantic area (`types`,
+`properties`, `match`) or PHP version. Known semantic differences
 are excluded from the passing list and recorded in `known-differences.tsv` plus
 the compatibility matrix; they are not normalized into success.
 

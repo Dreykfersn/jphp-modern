@@ -2,15 +2,17 @@
 
 This file summarizes high-impact differences. The CSV matrix is authoritative.
 
-- Modern composite types are not representable by the current single
-  `HintType`/class fields. Union intersection and DNF types are blocked pending
-  a structural descriptor and serialized-module compatibility design.
-- Nullable class types have historical coverage. A differential probe found
-  that a null returned through a nullable scalar declaration is displayed like
-  null but does not pass strict null identity; that scalar edge remains partial.
-- Named arguments attributes match expressions nullsafe access constructor
-  promotion typed properties enums readonly semantics first-class callable
-  syntax and property hooks are unsupported.
+- Union, intersection, and DNF declarations now have a structural descriptor
+  and additive dump metadata. The historical `HintType`/class accessors remain
+  adapters for simple declarations.
+- Nullable scalar identity is fixed and differential-tested. Public instance
+  typed properties cover the tested scalar/nullable/union paths and explicit
+  uninitialized state; static, inheritance, and reference edge parity remains
+  partial.
+- Named arguments, attributes, nullsafe access, constructor promotion, enums,
+  readonly semantics, first-class callable syntax, and property hooks remain
+  unsupported. Match expressions are supported in the differential-tested
+  scope.
 - PHP 8.5 pipe execution is supported for tested callable strings closures
   chains precedence and evaluation order. Exact invalid-callable and
   pass-by-reference diagnostics remain partial.
@@ -23,6 +25,6 @@ This file summarizes high-impact differences. The CSV matrix is authoritative.
   syntax. The PHP 8.5 URI extension and most new extension APIs are currently
   unsupported.
 
-Phase 9 adds the PHP 8.0 string predicate family and the tested PHP 8.5 pipe
-core without changing extension ABI artifact coordinates or global language
-mode.
+Phase 9.1 adds structural composite types, typed-property foundations, match,
+and nullable identity correctness without changing extension ABI artifact
+coordinates or the global dynamic-property policy.
