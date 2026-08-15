@@ -1,0 +1,13 @@
+{
+  "product": "PHP",
+  "version": "8.5.9",
+  "sapi": "cli",
+  "platform": "Windows x64 NTS VS17",
+  "released": "2026-07-28",
+  "archive": "php-8.5.9-nts-Win32-vs17-x64.zip",
+  "source": "https://downloads.php.net/~windows/releases/archives/php-8.5.9-nts-Win32-vs17-x64.zip",
+  "sha256": "516c2d72231bd035c8a910120834add0ad208098b790b4909b2cbeb93ce135fc",
+  "releasePage": "https://www.php.net/downloads.php?os=windows&version=8.5",
+  "migrationGuide": "https://www.php.net/manual/en/migration85.php",
+  "verifiedOn": "2026-08-15"
+}
