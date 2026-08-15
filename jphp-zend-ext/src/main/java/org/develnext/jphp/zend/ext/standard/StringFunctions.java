@@ -583,6 +583,21 @@ public class StringFunctions extends FunctionsContainer {
         return sb.toString();
     }
 
+    @Immutable
+    public static boolean str_contains(String haystack, String needle) {
+        return haystack.contains(needle);
+    }
+
+    @Immutable
+    public static boolean str_starts_with(String haystack, String needle) {
+        return haystack.startsWith(needle);
+    }
+
+    @Immutable
+    public static boolean str_ends_with(String haystack, String needle) {
+        return haystack.endsWith(needle);
+    }
+
     public static String str_shuffle(String string) {
         char[] chars = string.toCharArray();
 
