@@ -117,6 +117,7 @@ public class TokenFinder {
         put("for", ForStmtToken.class);
         put("foreach", ForeachStmtToken.class);
         put("switch", SwitchStmtToken.class);
+        put("match", MatchExprToken.class);
         put("case", CaseStmtToken.class);
         put("default", DefaultStmtToken.class);
         put("declare", DeclareStmtToken.class);

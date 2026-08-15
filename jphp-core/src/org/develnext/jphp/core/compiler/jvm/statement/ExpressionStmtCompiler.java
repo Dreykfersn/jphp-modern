@@ -126,6 +126,7 @@ public class ExpressionStmtCompiler extends StmtCompiler {
         compilerRules.put(StaticAccessUnsetExprToken.class, StaticAccessValueCompiler.class);
         compilerRules.put(ListExprToken.class, ListCompiler.class);
         compilerRules.put(YieldExprToken.class, YieldValueCompiler.class);
+        compilerRules.put(MatchExprToken.class, MatchValueCompiler.class);
 
         // operation
         compilerRules.put(InstanceofExprToken.class, InstanceOfCompiler.class);

@@ -933,6 +933,10 @@ public class SimpleExprGenerator extends Generator<ExprStmtToken> {
 
     protected Token processSimpleToken(Token current, Token previous, Token next, ListIterator<Token> iterator,
                                        BraceExprToken.Kind closedBraceKind, int braceOpened, Separator separator){
+        if (current instanceof MatchExprToken) {
+            return processMatch((MatchExprToken) current, iterator);
+        }
+
         if (current instanceof DynamicAccessExprToken){
             return processDynamicAccess(current, next, iterator, closedBraceKind, braceOpened);
         }
@@ -1130,6 +1134,106 @@ public class SimpleExprGenerator extends Generator<ExprStmtToken> {
         }
 
         return null;
+    }
+
+    protected MatchExprToken processMatch(MatchExprToken result, ListIterator<Token> iterator) {
+        Token openSubject = nextToken(iterator);
+        if (!isOpenedBrace(openSubject, SIMPLE)) {
+            unexpectedToken(openSubject, "(");
+        }
+
+        Token firstSubject = nextToken(iterator);
+        if (isClosedBrace(firstSubject, SIMPLE)) {
+            unexpectedToken(firstSubject);
+        }
+        result.setSubject(analyzer.generator(SimpleExprGenerator.class).getNextExpression(
+                firstSubject, iterator, Separator.COMMA_OR_SEMICOLON, SIMPLE
+        ));
+
+        Token closeSubject = nextToken(iterator);
+        if (!isClosedBrace(closeSubject, SIMPLE)) {
+            unexpectedToken(closeSubject, ")");
+        }
+
+        Token openArms = nextToken(iterator);
+        if (!isOpenedBrace(openArms, BLOCK)) {
+            unexpectedToken(openArms, "{");
+        }
+
+        List<MatchExprToken.Arm> arms = new ArrayList<MatchExprToken.Arm>();
+        boolean hasDefault = false;
+        Token armStart = nextToken(iterator);
+        while (!isClosedBrace(armStart, BLOCK)) {
+            boolean defaultArm = armStart instanceof DefaultStmtToken;
+            List<ExprStmtToken> conditions = new ArrayList<ExprStmtToken>();
+
+            if (defaultArm) {
+                if (hasDefault) {
+                    unexpectedToken(armStart);
+                }
+                hasDefault = true;
+                Token arrow = nextToken(iterator);
+                if (!(arrow instanceof KeyValueExprToken)) {
+                    unexpectedToken(arrow, "=>");
+                }
+            } else {
+                Token conditionStart = armStart;
+                while (true) {
+                    ExprStmtToken condition = analyzer.generator(SimpleExprGenerator.class).getToken(
+                            conditionStart,
+                            iterator,
+                            Separator.COMMA,
+                            BLOCK,
+                            new Callback<Boolean, Token>() {
+                                @Override
+                                public Boolean call(Token token) {
+                                    return token instanceof KeyValueExprToken;
+                                }
+                            }
+                    );
+                    if (condition == null) {
+                        unexpectedToken(conditionStart);
+                    }
+                    conditions.add(condition);
+
+                    Token delimiter = iterator.previous();
+                    iterator.next();
+                    if (delimiter instanceof KeyValueExprToken) {
+                        break;
+                    }
+                    if (!(delimiter instanceof CommaToken)) {
+                        unexpectedToken(delimiter, "=>");
+                    }
+                    conditionStart = nextToken(iterator);
+                }
+            }
+
+            Token valueStart = nextToken(iterator);
+            if (valueStart instanceof CommaToken || isClosedBrace(valueStart, BLOCK)) {
+                unexpectedToken(valueStart);
+            }
+            ExprStmtToken value = analyzer.generator(SimpleExprGenerator.class).getToken(
+                    valueStart, iterator, Separator.COMMA, BLOCK
+            );
+            arms.add(new MatchExprToken.Arm(conditions, value, defaultArm));
+
+            Token previous = iterator.previous();
+            iterator.next();
+            if (previous instanceof CommaToken) {
+                armStart = nextToken(iterator);
+            } else {
+                armStart = nextToken(iterator);
+                if (!isClosedBrace(armStart, BLOCK)) {
+                    unexpectedToken(armStart, "}");
+                }
+            }
+        }
+
+        if (arms.isEmpty()) {
+            unexpectedToken(openArms);
+        }
+        result.setArms(arms);
+        return result;
     }
 
     protected Token processNewArray(Token current, ListIterator<Token> iterator){

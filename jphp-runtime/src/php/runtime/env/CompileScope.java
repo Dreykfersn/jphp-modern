@@ -195,6 +195,7 @@ public class CompileScope {
         registerLazyClass(extension, BaseError.class);
         registerLazyClass(extension, BaseParseError.class);
         registerLazyClass(extension, BaseTypeError.class);
+        registerLazyClass(extension, BaseUnhandledMatchError.class);
         registerLazyClass(extension, BaseArithmeticError.class);
         registerLazyClass(extension, BaseDivisionByZeroError.class);
         registerLazyClass(extension, ErrorException.class);
