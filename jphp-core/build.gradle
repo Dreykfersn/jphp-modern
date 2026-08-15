@@ -12,3 +12,33 @@ dependencies {
     testImplementation 'junit:junit:4.12'
     testImplementation project(':jphp-zend-ext')
 }
+
+test {
+    // The differential suite needs an explicit PHP 8.5 oracle and therefore
+    // runs through phpCompatibilityTest, not the historical regression task.
+    exclude 'org/develnext/jphp/core/compat/**'
+}
+
+tasks.register('phpCompatibilityTest', Test) {
+    group = 'verification'
+    description = 'Runs PHP fixtures against both official PHP 8.5 and JPHP Modern.'
+
+    dependsOn testClasses
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    include 'org/develnext/jphp/core/compat/PhpDifferentialTest.class'
+
+    def php85Bin = providers.gradleProperty('php85Bin')
+    doFirst {
+        if (!php85Bin.isPresent()) {
+            throw new GradleException('phpCompatibilityTest requires -Pphp85Bin=<official PHP 8.5 CLI>')
+        }
+    }
+
+    systemProperty 'php85.bin', php85Bin.getOrElse('')
+    systemProperty 'php85.expectedVersion', providers.gradleProperty('php85Version').getOrElse('8.5.9')
+    systemProperty 'jphp.compat.classpath', sourceSets.test.runtimeClasspath.asPath
+    systemProperty 'jphp.compat.fixturesDir', file('tests/php-compat').absolutePath
+
+    outputs.upToDateWhen { false }
+}
