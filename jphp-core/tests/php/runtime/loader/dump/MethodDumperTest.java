@@ -13,6 +13,8 @@ import php.runtime.env.Environment;
 import php.runtime.reflection.MethodEntity;
 import php.runtime.reflection.ParameterEntity;
 import php.runtime.reflection.support.TypeDescriptor;
+import php.runtime.reflection.support.AttributeEntity;
+import php.runtime.Memory;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -103,6 +105,12 @@ public class MethodDumperTest {
         entity.setModifier(Modifier.PUBLIC);
         entity.setReturnTypeDescriptor(dnf);
         entity.setParameters(new ParameterEntity[]{parameter});
+        entity.setAttributes(Arrays.asList(new AttributeEntity(
+                "MethodMarker", Arrays.asList(Memory.TRUE), Arrays.asList((String) null)
+        )));
+        parameter.setAttributes(Arrays.asList(new AttributeEntity(
+                "ParameterMarker", Arrays.asList(Memory.CONST_INT_5), Arrays.asList("level")
+        )));
 
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         dumper.save(entity, output);
@@ -112,5 +120,7 @@ public class MethodDumperTest {
         Assert.assertEquals("(LeftType&RightType)|FallbackType", copy.getReturnTypeDescriptor().toString());
         Assert.assertEquals(parameter.getTypeDescriptor(), copy.getParameters()[0].getTypeDescriptor());
         Assert.assertEquals("string|int", copy.getParameters()[0].getTypeDescriptor().toString());
+        Assert.assertEquals("MethodMarker", copy.getAttributes().get(0).getName());
+        Assert.assertEquals("ParameterMarker", copy.getParameters()[0].getAttributes().get(0).getName());
     }
 }

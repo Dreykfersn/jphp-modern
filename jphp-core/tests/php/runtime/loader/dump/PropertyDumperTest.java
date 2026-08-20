@@ -12,6 +12,7 @@ import php.runtime.env.Environment;
 import php.runtime.Memory;
 import php.runtime.reflection.PropertyEntity;
 import php.runtime.reflection.support.TypeDescriptor;
+import php.runtime.reflection.support.AttributeEntity;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -52,6 +53,10 @@ public class PropertyDumperTest {
         PropertyEntity property = new PropertyEntity(context);
         property.setModifier(Modifier.PUBLIC);
         property.setName("typed");
+        property.setPromoted(true);
+        property.setAttributes(Arrays.asList(new AttributeEntity(
+                "Marker", Arrays.asList(Memory.CONST_INT_5), Arrays.asList("level")
+        )));
         property.setTypeDescriptor(TypeDescriptor.intersection(Arrays.asList(
                 TypeDescriptor.className("LeftType"),
                 TypeDescriptor.className("RightType")
@@ -62,6 +67,10 @@ public class PropertyDumperTest {
         PropertyEntity copy = propertyDumper.load(new ByteArrayInputStream(output.toByteArray()));
 
         Assert.assertTrue(copy.isTyped());
+        Assert.assertTrue(copy.isPromoted());
+        Assert.assertEquals("Marker", copy.getAttributes().get(0).getName());
+        Assert.assertEquals(Memory.CONST_INT_5, copy.getAttributes().get(0).getArguments().get(0));
+        Assert.assertEquals("level", copy.getAttributes().get(0).getArgumentNames().get(0));
         Assert.assertTrue(copy.isUninitializedByDefault());
         Assert.assertEquals(property.getTypeDescriptor(), copy.getTypeDescriptor());
         Assert.assertEquals("LeftType&RightType", copy.getTypeDescriptor().toString());

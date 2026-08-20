@@ -34,6 +34,7 @@ public class ParameterDumperTest {
         entity.setReference(true);
         entity.setDefaultValue(Memory.CONST_INT_5);
         entity.setName("Foobar");
+        entity.setPromoted(true);
         dumper.save(entity, output);
 
 
@@ -42,6 +43,7 @@ public class ParameterDumperTest {
         Assert.assertEquals("Foobar", copyEntity.getName());
         Assert.assertEquals(Memory.CONST_INT_5, copyEntity.getDefaultValue());
         Assert.assertTrue(copyEntity.isReference());
+        Assert.assertTrue(copyEntity.isPromoted());
         Assert.assertEquals(HintType.CALLABLE, copyEntity.getType());
         Assert.assertNull(copyEntity.getTypeClass());
     }
