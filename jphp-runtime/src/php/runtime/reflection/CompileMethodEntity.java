@@ -88,6 +88,7 @@ public class CompileMethodEntity extends MethodEntity {
 
             ParameterEntity param = new ParameterEntity(context);
             param.setName("arg" + i);
+            param.setNameStable(false);
             param.setTrace(TraceInfo.UNKNOWN);
 
             Annotation[] argAnnotations = annotations[i];

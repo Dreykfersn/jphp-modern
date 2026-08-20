@@ -6,8 +6,9 @@ import org.develnext.jphp.core.tokenizer.TokenType;
 import org.develnext.jphp.core.tokenizer.token.expr.value.NameToken;
 import org.develnext.jphp.core.tokenizer.token.expr.value.VariableExprToken;
 import php.runtime.reflection.support.TypeDescriptor;
+import php.runtime.common.Modifier;
 
-public class ArgumentStmtToken extends StmtToken {
+public class ArgumentStmtToken extends StmtToken implements AttributeAware {
     private boolean reference;
     private boolean variadic;
     private HintType hintType;
@@ -16,6 +17,8 @@ public class ArgumentStmtToken extends StmtToken {
     private VariableExprToken name;
     private ExprStmtToken value;
     private boolean optional;
+    private Modifier promotedModifier;
+    private java.util.List<AttributeStmtToken> attributes = java.util.Collections.emptyList();
 
     public ArgumentStmtToken(TokenMeta meta) {
         super(meta, TokenType.T_J_CUSTOM);
@@ -41,6 +44,15 @@ public class ArgumentStmtToken extends StmtToken {
         if (typeHint != null) {
             this.typeDescriptor = TypeDescriptor.className(typeHint.getName());
         }
+    }
+
+    @Override
+    public java.util.List<AttributeStmtToken> getAttributes() { return attributes; }
+
+    @Override
+    public void setAttributes(java.util.List<AttributeStmtToken> attributes) {
+        this.attributes = attributes == null ? java.util.Collections.<AttributeStmtToken>emptyList()
+                : new java.util.ArrayList<AttributeStmtToken>(attributes);
     }
 
     public TypeDescriptor getTypeDescriptor() {
@@ -98,5 +110,17 @@ public class ArgumentStmtToken extends StmtToken {
 
     public void setOptional(boolean optional) {
         this.optional = optional;
+    }
+
+    public boolean isPromoted() {
+        return promotedModifier != null;
+    }
+
+    public Modifier getPromotedModifier() {
+        return promotedModifier;
+    }
+
+    public void setPromotedModifier(Modifier promotedModifier) {
+        this.promotedModifier = promotedModifier;
     }
 }

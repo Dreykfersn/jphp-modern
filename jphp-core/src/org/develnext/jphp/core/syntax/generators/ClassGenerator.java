@@ -234,6 +234,58 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
                 || isOpenedBrace(token, BraceExprToken.Kind.SIMPLE);
     }
 
+    private boolean containsBuiltin(TypeDescriptor descriptor, php.runtime.common.HintType wanted) {
+        if (descriptor == null) return false;
+        if (descriptor.getKind() == TypeDescriptor.Kind.BUILTIN) {
+            return descriptor.getBuiltinType() == wanted;
+        }
+        for (TypeDescriptor member : descriptor.getTypes()) {
+            if (containsBuiltin(member, wanted)) return true;
+        }
+        return false;
+    }
+
+    private void addPromotedProperties(ClassStmtToken clazz, MethodStmtToken method,
+                                       List<ClassVarStmtToken> properties) {
+        for (ArgumentStmtToken argument : method.getArguments()) {
+            if (!argument.isPromoted()) continue;
+
+            if (!"__construct".equalsIgnoreCase(method.getName().getName())
+                    || method.isStatic() || method.isAbstract() || clazz.isInterface()
+                    || clazz.isTrait()) {
+                unexpectedToken(argument, "constructor promoted property");
+            }
+            if (argument.isVariadic()) {
+                unexpectedToken(argument, "non-variadic promoted property");
+            }
+            if (containsBuiltin(argument.getTypeDescriptor(), php.runtime.common.HintType.CALLABLE)
+                    || containsBuiltin(argument.getTypeDescriptor(), php.runtime.common.HintType.VOID)) {
+                unexpectedToken(argument, "valid property type");
+            }
+
+            String name = argument.getName().getName();
+            for (ClassVarStmtToken existing : properties) {
+                if (existing.getVariable().getName().equals(name)) {
+                    analyzer.getEnvironment().error(
+                            argument.toTraceInfo(analyzer.getContext()), ErrorType.E_COMPILE_ERROR,
+                            "Cannot redeclare %s::$%s", clazz.getFulledName(), name
+                    );
+                }
+            }
+
+            ClassVarStmtToken property = new ClassVarStmtToken(argument.getMeta());
+            property.setClazz(clazz);
+            property.setVariable(argument.getName());
+            property.setModifier(argument.getPromotedModifier());
+            property.setTypeDescriptor(argument.getTypeDescriptor());
+            property.setStatic(false);
+            property.setValue(null);
+            property.setPromoted(true);
+            property.setAttributes(argument.getAttributes());
+            properties.add(property);
+        }
+    }
+
     protected void processUse(ClassStmtToken result, ListIterator<Token> iterator) {
         if (result.isInterface())
             unexpectedToken(iterator.previous());
@@ -384,6 +436,7 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
                 List<ClassVarStmtToken> properties = new ArrayList<ClassVarStmtToken>();
 
                 List<Token> modifiers = new ArrayList<Token>();
+                List<AttributeStmtToken> pendingAttributes = new ArrayList<AttributeStmtToken>();
                 CommentToken lastComment = null;
 
                 boolean breakByClose = false;
@@ -393,7 +446,13 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
                     if (current instanceof ExprStmtToken)
                         unexpectedToken(current, "expression");
 
-                    if (current instanceof ConstStmtToken) {
+                    if (current instanceof AttributeStmtToken) {
+                        pendingAttributes.add(analyzer.generator(AttributeGenerator.class).getToken(current, iterator));
+                    } else if (current instanceof ConstStmtToken) {
+                        if (!pendingAttributes.isEmpty()) {
+                            unexpectedToken(pendingAttributes.get(pendingAttributes.size() - 1), "property or method attribute");
+                        }
+
                         if (result.isTrait()) {
                             unexpectedToken(current);
                         }
@@ -453,6 +512,8 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
                         }
 
                         properties.addAll(vars);
+                        for (ClassVarStmtToken var : vars) var.setAttributes(pendingAttributes);
+                        pendingAttributes.clear();
                         modifiers.clear();
                     } else if (isPropertyTypeStart(current)) {
                         TypeHintGenerator.Result type = analyzer.generator(TypeHintGenerator.class)
@@ -473,6 +534,8 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
                         }
 
                         properties.addAll(vars);
+                        for (ClassVarStmtToken var : vars) var.setAttributes(pendingAttributes);
+                        pendingAttributes.clear();
                         modifiers.clear();
                     } else if (current instanceof FunctionStmtToken) {
                         FunctionStmtToken function = analyzer.generator(FunctionGenerator.class).getToken(current, iterator);
@@ -483,6 +546,8 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
                         }
 
                         MethodStmtToken method = new MethodStmtToken(function);
+                        method.setAttributes(pendingAttributes);
+                        pendingAttributes.clear();
                         method.setClazz(result);
                         method.setDocComment(lastComment);
 
@@ -515,12 +580,21 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
                         if (method.getModifier() == null)
                             method.setModifier(Modifier.PUBLIC);
 
+                        addPromotedProperties(result, method, properties);
                         methods.add(method);
                         modifiers.clear();
                     } else if (current instanceof NamespaceUseStmtToken) {
+                        if (!pendingAttributes.isEmpty()) {
+                            unexpectedToken(pendingAttributes.get(pendingAttributes.size() - 1), "property or method attribute");
+                        }
+
                         processUse(result, iterator);
                         lastComment = null;
                     } else if (isClosedBrace(current, BraceExprToken.Kind.BLOCK)) {
+                        if (!pendingAttributes.isEmpty()) {
+                            unexpectedToken(pendingAttributes.get(pendingAttributes.size() - 1), "property or method attribute");
+                        }
+
                         breakByClose = true;
                         break;
                     } else if (current instanceof CommentToken){

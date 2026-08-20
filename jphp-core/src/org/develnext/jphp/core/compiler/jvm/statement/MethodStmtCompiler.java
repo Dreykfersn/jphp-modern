@@ -28,6 +28,8 @@ import php.runtime.reflection.MethodEntity;
 import php.runtime.reflection.ParameterEntity;
 import php.runtime.reflection.helper.GeneratorEntity;
 import php.runtime.reflection.support.TypeChecker;
+import php.runtime.invoke.ObjectInvokeHelper;
+import php.runtime.invoke.cache.PropertyCallCache;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -450,6 +452,7 @@ public class MethodStmtCompiler extends StmtCompiler<MethodEntity> {
             entity.setModifier(statement.getModifier());
             entity.setReturnReference(statement.isReturnReference());
             entity.setTrace(statement.toTraceInfo(compiler.getContext()));
+            entity.setAttributes(AttributeCompiler.compile(compiler, statement.getAttributes()));
             entity.setImmutable(statement.getArguments().isEmpty());
             entity.setGeneratorEntity(generatorEntity);
 
@@ -488,6 +491,8 @@ public class MethodStmtCompiler extends StmtCompiler<MethodEntity> {
                 );
 
                 parameter.setVariadic(argument.isVariadic());
+                parameter.setPromoted(argument.isPromoted());
+                parameter.setAttributes(AttributeCompiler.compile(compiler, argument.getAttributes()));
 
                 if (argument.getTypeDescriptor() != null) {
                     parameter.setTypeDescriptor(argument.getTypeDescriptor());
@@ -559,6 +564,7 @@ public class MethodStmtCompiler extends StmtCompiler<MethodEntity> {
             }
         } else {
             writeHeader();
+            writePromotedPropertyInitializers();
 
             if (statement.isGenerator()) {
                 entity.setEmpty(false);
@@ -633,6 +639,31 @@ public class MethodStmtCompiler extends StmtCompiler<MethodEntity> {
             writeFooter();
         }
         return entity;
+    }
+
+    private void writePromotedPropertyInitializers() {
+        if (statement == null || !"__construct".equalsIgnoreCase(statement.getName().getName())) {
+            return;
+        }
+
+        ExpressionStmtCompiler expr = new ExpressionStmtCompiler(this, null);
+        for (ArgumentStmtToken argument : statement.getArguments()) {
+            if (!argument.isPromoted()) continue;
+
+            expr.writePushThis();
+            expr.writeVarLoad(argument.getName().getName());
+            expr.writePushConstString(argument.getName().getName());
+            expr.writePushEnv();
+            expr.writePushTraceInfo(argument);
+            expr.writePushConstNull();
+            expr.writePushConstInt(0);
+            expr.writeSysStaticCall(
+                    ObjectInvokeHelper.class, "assignProperty", Memory.class,
+                    Memory.class, Memory.class, String.class, Environment.class, TraceInfo.class,
+                    PropertyCallCache.class, int.class
+            );
+            expr.writePopAll(1);
+        }
     }
 
 

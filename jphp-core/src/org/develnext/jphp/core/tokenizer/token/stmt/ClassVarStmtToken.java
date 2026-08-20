@@ -7,7 +7,7 @@ import org.develnext.jphp.core.tokenizer.TokenMeta;
 import org.develnext.jphp.core.tokenizer.token.expr.value.VariableExprToken;
 import php.runtime.reflection.support.TypeDescriptor;
 
-public class ClassVarStmtToken extends StmtToken {
+public class ClassVarStmtToken extends StmtToken implements AttributeAware {
     private boolean isStatic;
     private Modifier modifier;
 
@@ -16,6 +16,8 @@ public class ClassVarStmtToken extends StmtToken {
     private CommentToken docComment;
     private ClassStmtToken clazz;
     private TypeDescriptor typeDescriptor;
+    private boolean promoted;
+    private java.util.List<AttributeStmtToken> attributes = java.util.Collections.emptyList();
 
     public ClassVarStmtToken(TokenMeta meta) {
         super(meta, TokenType.T_VAR);
@@ -75,5 +77,22 @@ public class ClassVarStmtToken extends StmtToken {
 
     public void setTypeDescriptor(TypeDescriptor typeDescriptor) {
         this.typeDescriptor = typeDescriptor;
+    }
+
+    public boolean isPromoted() {
+        return promoted;
+    }
+
+    public void setPromoted(boolean promoted) {
+        this.promoted = promoted;
+    }
+
+    @Override
+    public java.util.List<AttributeStmtToken> getAttributes() { return attributes; }
+
+    @Override
+    public void setAttributes(java.util.List<AttributeStmtToken> attributes) {
+        this.attributes = attributes == null ? java.util.Collections.<AttributeStmtToken>emptyList()
+                : new java.util.ArrayList<AttributeStmtToken>(attributes);
     }
 }

@@ -1249,7 +1249,9 @@ ClassReader classReader;
 
                 return props == null
                         ? Memory.NULL
-                        : (entity == null ? props.refOfIndex(name).assign(memory) : entity.assignValue(env, trace, object, name, memory));
+                        : (entity == null || !name.equals(entity.specificName)
+                            ? props.refOfIndex(name).assign(memory)
+                            : entity.assignValue(env, trace, object, name, memory));
             }
         } else {
             if (callback != null)

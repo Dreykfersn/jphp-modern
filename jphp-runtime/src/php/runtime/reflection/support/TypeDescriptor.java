@@ -148,7 +148,7 @@ public final class TypeDescriptor {
             return true;
         }
         if (kind == Kind.BUILTIN) {
-            return builtinType == HintType.NULL;
+            return builtinType == HintType.NULL || builtinType == HintType.MIXED;
         }
         if (kind == Kind.UNION) {
             for (TypeDescriptor type : types) {

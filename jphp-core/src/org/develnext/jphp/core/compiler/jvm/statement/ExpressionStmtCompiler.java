@@ -44,6 +44,8 @@ import php.runtime.lang.ForeachIterator;
 import php.runtime.lang.IObject;
 import php.runtime.memory.*;
 import php.runtime.memory.helper.UndefinedMemory;
+import php.runtime.memory.helper.NamedArgumentMemory;
+import php.runtime.memory.helper.NullsafeMemory;
 import php.runtime.memory.support.MemoryUtils;
 import php.runtime.reflection.*;
 import php.runtime.reflection.support.Entity;
@@ -127,6 +129,7 @@ public class ExpressionStmtCompiler extends StmtCompiler {
         compilerRules.put(ListExprToken.class, ListCompiler.class);
         compilerRules.put(YieldExprToken.class, YieldValueCompiler.class);
         compilerRules.put(MatchExprToken.class, MatchValueCompiler.class);
+        compilerRules.put(ThrowExprToken.class, ThrowExprCompiler.class);
 
         // operation
         compilerRules.put(InstanceofExprToken.class, InstanceOfCompiler.class);
@@ -134,6 +137,7 @@ public class ExpressionStmtCompiler extends StmtCompiler {
         compilerRules.put(DynamicAccessAssignExprToken.class, DynamicAccessCompiler.class);
         compilerRules.put(DynamicAccessEmptyExprToken.class, DynamicAccessCompiler.class);
         compilerRules.put(DynamicAccessExprToken.class, DynamicAccessCompiler.class);
+        compilerRules.put(NullsafeAccessExprToken.class, DynamicAccessCompiler.class);
         compilerRules.put(DynamicAccessGetRefExprToken.class, DynamicAccessCompiler.class);
         compilerRules.put(DynamicAccessIssetExprToken.class, DynamicAccessCompiler.class);
         compilerRules.put(DynamicAccessUnsetExprToken.class, DynamicAccessCompiler.class);
@@ -1147,6 +1151,50 @@ public class ExpressionStmtCompiler extends StmtCompiler {
         }
     }
 
+    /** Emits source-order argument values while retaining PHP named-argument metadata. */
+    public void writePushParameters(CallExprToken call) {
+        writePushParameters(call.getParameters(), call.getParameterNames(), call.hasNamedParameters());
+    }
+
+    public void writePushParameters(NewExprToken call) {
+        writePushParameters(call.getParameters(), call.getParameterNames(), call.hasNamedParameters());
+    }
+
+    private void writePushParameters(List<ExprStmtToken> parameters, List<String> names, boolean hasNamed) {
+        if (!hasNamed) {
+            writePushParameters(parameters);
+            return;
+        }
+
+        writePushSmallInt(parameters.size());
+        code.add(new TypeInsnNode(ANEWARRAY, Type.getInternalName(Memory.class)));
+        stackPop();
+        stackPush(Memory.Type.REFERENCE);
+
+        for (int i = 0; i < parameters.size(); i++) {
+            writePushDup();
+            writePushSmallInt(i);
+
+            String name = names.get(i);
+            if (name != null) {
+                writePushConstString(name);
+            }
+            writeExpression(parameters.get(i), true, false);
+            writePopBoxing();
+            if (name != null) {
+                writeSysStaticCall(
+                        NamedArgumentMemory.class, "valueOf", Memory.class,
+                        String.class, Memory.class
+                );
+            }
+
+            code.add(new InsnNode(AASTORE));
+            stackPop();
+            stackPop();
+            stackPop();
+        }
+    }
+
     Memory writePushParentDynamicMethod(CallExprToken function, boolean returnValue, boolean writeOpcode,
                                         PushCallStatistic statistic) {
         if (!writeOpcode)
@@ -1174,7 +1222,7 @@ public class ExpressionStmtCompiler extends StmtCompiler {
 
         writePushEnv();
         writePushTraceInfo(dynamic);
-        writePushParameters(function.getParameters());
+        writePushParameters(function);
 
         writeSysStaticCall(
                 ObjectInvokeHelper.class, "invokeParentMethod",
@@ -1201,14 +1249,16 @@ public class ExpressionStmtCompiler extends StmtCompiler {
             unexpectedToken(access);
 
         writeLineNumber(function);
-        writeDynamicAccessPrepare(access, true);
-        writePushParameters(function.getParameters());
+        NullsafeGuard guard = writeDynamicAccessGuard(access);
+        writeDynamicAccessAfterGuard(access, true);
+        writePushParameters(function);
 
         writeSysStaticCall(
                 ObjectInvokeHelper.class, "invokeMethod",
                 Memory.class,
                 Memory.class, String.class, String.class, Environment.class, TraceInfo.class, Memory[].class
         );
+        finishDynamicAccessGuard(guard);
         if (!returnValue)
             writePopAll(1);
 
@@ -1219,6 +1269,9 @@ public class ExpressionStmtCompiler extends StmtCompiler {
     }
 
     boolean writePushFastStaticMethod(CallExprToken function, boolean returnValue) {
+        if (function.hasNamedParameters()) {
+            return false;
+        }
         StaticAccessExprToken access = (StaticAccessExprToken) function.getName();
 
         CompileClass compileClass = compiler.getEnvironment().scope.findCompileClass(access.getClazz().getWord());
@@ -1297,7 +1350,7 @@ public class ExpressionStmtCompiler extends StmtCompiler {
             writePushString(className);
             writePushString(methodName);
 
-            writePushParameters(function.getParameters());
+            writePushParameters(function);
 
             if (method.clazz.statement.isTrait()) {
                 writePushConstNull();
@@ -1349,7 +1402,7 @@ public class ExpressionStmtCompiler extends StmtCompiler {
                 writePushDupLowerCase();
             }
 
-            writePushParameters(function.getParameters());
+            writePushParameters(function);
 
             if (clazz instanceof StaticExprToken || method.clazz.statement.isTrait()
                     || clazz instanceof VariableExprToken) {
@@ -1382,6 +1435,9 @@ public class ExpressionStmtCompiler extends StmtCompiler {
 
     Memory writePushCall(CallExprToken function, boolean returnValue, boolean writeOpcode,
                          PushCallStatistic statistic) {
+        if (function.isFirstClassCallable()) {
+            return writePushFirstClassCallable(function, returnValue, writeOpcode, statistic);
+        }
         Token name = function.getName();
         if (name instanceof NameToken) {
             String realName = ((NameToken) name).getName();
@@ -1396,7 +1452,7 @@ public class ExpressionStmtCompiler extends StmtCompiler {
                 compileFunction = compiler.getScope().findCompileFunction(tryName);
             }
 
-            if (compileFunction != null) {
+            if (compileFunction != null && !function.hasNamedParameters()) {
                 return writePushCompileFunction(function, compileFunction, returnValue, writeOpcode, statistic);
             } else {
                 if (!writeOpcode)
@@ -1408,7 +1464,7 @@ public class ExpressionStmtCompiler extends StmtCompiler {
                 writePushTraceInfo(function);
                 writePushString(realName.toLowerCase());
                 writePushString(realName);
-                writePushParameters(function.getParameters());
+                writePushParameters(function);
 
                 writeGetStatic("$CALL_FUNC_CACHE", FunctionCallCache.class);
                 writePushConstInt(index);
@@ -1438,7 +1494,7 @@ public class ExpressionStmtCompiler extends StmtCompiler {
 
             writePush((ValueExprToken) function.getName(), true, false);
             writePopBoxing();
-            writePushParameters(function.getParameters());
+            writePushParameters(function);
 
             writePushEnv();
             writePushTraceInfo(function);
@@ -1450,6 +1506,68 @@ public class ExpressionStmtCompiler extends StmtCompiler {
             if (!returnValue)
                 writePopAll(1);
         }
+        return null;
+    }
+
+    private Memory writePushFirstClassCallable(CallExprToken function, boolean returnValue, boolean writeOpcode,
+                                               PushCallStatistic statistic) {
+        if (!writeOpcode) return null;
+        method.entity.setImmutable(false);
+        Token name = function.getName();
+
+        if (name instanceof NameToken) {
+            writePushString(((NameToken) name).getName());
+            writePushEnv();
+            writePushTraceInfo(function);
+            writeSysStaticCall(InvokeHelper.class, "createFunctionClosure", Memory.class,
+                    String.class, Environment.class, TraceInfo.class);
+        } else if (name instanceof StaticAccessExprToken) {
+            StaticAccessExprToken access = (StaticAccessExprToken) name;
+            ValueExprToken clazz = access.getClazz();
+            if (clazz instanceof NameToken) {
+                writePushString(((NameToken) clazz).getName());
+            } else if (clazz instanceof SelfExprToken) {
+                writePushString(method.clazz.statement.getFulledName());
+            } else if (clazz instanceof ParentExprToken) {
+                writePushParent(clazz);
+            } else if (clazz instanceof StaticExprToken) {
+                writePushStatic();
+            } else {
+                writePush(clazz, true, false);
+                writePopString();
+            }
+            if (access.getField() instanceof NameToken) {
+                writePushString(((NameToken) access.getField()).getName());
+            } else if (access.getField() != null) {
+                writePush(access.getField(), true, false);
+                writePopString();
+            } else {
+                writeExpression(access.getFieldExpr(), true, false);
+                writePopString();
+            }
+            writePushEnv();
+            writePushTraceInfo(function);
+            writeSysStaticCall(InvokeHelper.class, "createStaticMethodClosure", Memory.class,
+                    String.class, String.class, Environment.class, TraceInfo.class);
+        } else if (name instanceof DynamicAccessExprToken) {
+            DynamicAccessExprToken access = (DynamicAccessExprToken) name;
+            if (access.isNullsafe()) unexpectedToken(access);
+            NullsafeGuard guard = writeDynamicAccessGuard(access);
+            writeDynamicAccessAfterGuard(access, false);
+            writeSysStaticCall(InvokeHelper.class, "createMethodClosure", Memory.class,
+                    Memory.class, String.class, Environment.class, TraceInfo.class);
+            finishDynamicAccessGuard(guard);
+        } else {
+            writePush((ValueExprToken) name, true, false);
+            writePopBoxing();
+            writePushEnv();
+            writePushTraceInfo(function);
+            writeSysStaticCall(InvokeHelper.class, "createCallableClosure", Memory.class,
+                    Memory.class, Environment.class, TraceInfo.class);
+        }
+
+        if (!returnValue) writePopAll(1);
+        if (statistic != null) statistic.returnType = StackItem.Type.REFERENCE;
         return null;
     }
 
@@ -2570,15 +2688,7 @@ public class ExpressionStmtCompiler extends StmtCompiler {
     }
 
     public void writeDynamicAccessPrepare(DynamicAccessExprToken dynamic, boolean addLowerName) {
-        if (stackEmpty(true))
-            unexpectedToken(dynamic);
-
-        StackItem o = stackPop();
-        writePush(o);
-
-        if (stackPeek().isConstant())
-            unexpectedToken(dynamic);
-        writePopBoxing();
+        writeDynamicAccessReceiver(dynamic);
 
         if (dynamic instanceof DynamicAccessAssignExprToken) {
             if (((DynamicAccessAssignExprToken) dynamic).getValue() != null) {
@@ -2588,6 +2698,61 @@ public class ExpressionStmtCompiler extends StmtCompiler {
         }
 
         writeDynamicAccessInfo(dynamic, addLowerName);
+    }
+
+    private void writeDynamicAccessReceiver(DynamicAccessExprToken dynamic) {
+        if (stackEmpty(true))
+            unexpectedToken(dynamic);
+
+        StackItem o = stackPop();
+        writePush(o);
+
+        if (stackPeek().isConstant() && !dynamic.isNullsafe())
+            unexpectedToken(dynamic);
+        writePopBoxing();
+    }
+
+    public NullsafeGuard writeDynamicAccessGuard(DynamicAccessExprToken dynamic) {
+        writeDynamicAccessReceiver(dynamic);
+        writePushDup();
+        writePushConstBoolean(dynamic.isNullsafe());
+        writeSysStaticCall(
+                NullsafeMemory.class, "shouldShortCircuit", boolean.class,
+                Memory.class, boolean.class
+        );
+
+        LabelNode shortCircuit = new LabelNode();
+        LabelNode end = new LabelNode();
+        code.add(new JumpInsnNode(IFNE, shortCircuit));
+        stackPop();
+        return new NullsafeGuard(shortCircuit, end);
+    }
+
+    public void writeDynamicAccessAfterGuard(DynamicAccessExprToken dynamic, boolean addLowerName) {
+        if (dynamic instanceof DynamicAccessAssignExprToken) {
+            if (((DynamicAccessAssignExprToken) dynamic).getValue() != null) {
+                writeExpression(((DynamicAccessAssignExprToken) dynamic).getValue(), true, false);
+                writePopBoxing(true);
+            }
+        }
+        writeDynamicAccessInfo(dynamic, addLowerName);
+    }
+
+    public void finishDynamicAccessGuard(NullsafeGuard guard) {
+        code.add(new JumpInsnNode(GOTO, guard.end));
+        code.add(guard.shortCircuit);
+        writeSysStaticCall(NullsafeMemory.class, "propagate", Memory.class, Memory.class);
+        code.add(guard.end);
+    }
+
+    public static final class NullsafeGuard {
+        private final LabelNode shortCircuit;
+        private final LabelNode end;
+
+        private NullsafeGuard(LabelNode shortCircuit, LabelNode end) {
+            this.shortCircuit = shortCircuit;
+            this.end = end;
+        }
     }
 
     void writeArrayGet(ArrayGetExprToken operator, boolean returnValue) {
@@ -2814,15 +2979,21 @@ public class ExpressionStmtCompiler extends StmtCompiler {
             stackPush(o);
 
             CallOperatorToken call = (CallOperatorToken) operator;
+            if (call.isFirstClassCallable()) {
+                writePushEnv();
+                writePushTraceInfo(operator);
+                writeSysStaticCall(InvokeHelper.class, "createCallableClosure", Memory.class,
+                        Memory.class, Environment.class, TraceInfo.class);
+            } else {
+                writePushParameters(call.getParameters());
+                writePushEnv();
+                writePushTraceInfo(operator);
 
-            writePushParameters(call.getParameters());
-            writePushEnv();
-            writePushTraceInfo(operator);
-
-            writeSysStaticCall(
-                    InvokeHelper.class, "callAny", Memory.class,
-                    Memory.class, Memory[].class, Environment.class, TraceInfo.class
-            );
+                writeSysStaticCall(
+                        InvokeHelper.class, "callAny", Memory.class,
+                        Memory.class, Memory[].class, Environment.class, TraceInfo.class
+                );
+            }
             if (!returnValue)
                 writePopAll(1);
         } else {

@@ -115,8 +115,11 @@ public class CoreExtension extends Extension implements ProgramShutdownHandler {
                 ReflectionType.class, ReflectionNamedType.class, ReflectionUnionType.class,
                 ReflectionIntersectionType.class, ReflectionFunctionAbstract.class, ReflectionFunction.class,
                 ReflectionParameter.class, ReflectionProperty.class, ReflectionMethod.class, ReflectionClass.class,
+                ReflectionAttribute.class,
                 ReflectionObject.class, ReflectionClassConstant.class
         );
+
+        registerClass(scope, AttributeClass.class);
 
         registerClass(scope, WrapJavaExceptions.NotImplementedException.class);
 

@@ -6,7 +6,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 public enum HintType {
-    ANY, STRING, INT, DOUBLE, NUMBER, BOOLEAN, ARRAY, OBJECT, CALLABLE, VARARG, TRAVERSABLE, ITERABLE, VOID, SELF, NULL;
+    ANY, STRING, INT, DOUBLE, NUMBER, BOOLEAN, ARRAY, OBJECT, CALLABLE, VARARG, TRAVERSABLE, ITERABLE, VOID, SELF, NULL,
+    MIXED;
 
     public String toString(){
         switch (this){
@@ -23,6 +24,7 @@ public enum HintType {
             case VOID: return "void";
             case SELF: return "self";
             case NULL: return "null";
+            case MIXED: return "mixed";
             default:
                 return "";
         }

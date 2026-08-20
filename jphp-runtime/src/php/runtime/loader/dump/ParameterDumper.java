@@ -7,7 +7,7 @@ import php.runtime.loader.dump.io.DumpInputStream;
 import php.runtime.loader.dump.io.DumpOutputStream;
 import php.runtime.reflection.ParameterEntity;
 import php.runtime.reflection.support.TypeDescriptor;
-import php.runtime.reflection.support.TypeDescriptorCodec;
+import php.runtime.reflection.support.EntityMetadataCodec;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -59,7 +59,9 @@ public class ParameterDumper extends Dumper<ParameterEntity> {
         print.writeName(entity.getDefaultValueConstName());
 
         // raw
-        print.writeRawData(TypeDescriptorCodec.encode(entity.getTypeDescriptor()));
+        print.writeRawData(EntityMetadataCodec.encode(
+                entity.getTypeDescriptor(), entity.isPromoted(), entity.getAttributes()
+        ));
     }
 
     @Override
@@ -88,10 +90,12 @@ public class ParameterDumper extends Dumper<ParameterEntity> {
         entity.setDefaultValueConstName(data.readName());
 
         byte[] raw = data.readRawData();
-        TypeDescriptor descriptor = TypeDescriptorCodec.decode(raw);
-        if (descriptor != null) {
-            entity.setTypeDescriptor(descriptor);
+        EntityMetadataCodec.Decoded metadata = EntityMetadataCodec.decode(raw);
+        if (metadata.getTypeDescriptor() != null) {
+            entity.setTypeDescriptor(metadata.getTypeDescriptor());
         }
+        entity.setPromoted(metadata.isPromoted());
+        entity.setAttributes(metadata.getAttributes());
         return entity;
     }
 }

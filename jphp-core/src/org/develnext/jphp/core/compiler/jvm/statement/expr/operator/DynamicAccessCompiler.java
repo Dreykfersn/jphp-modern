@@ -19,7 +19,18 @@ public class DynamicAccessCompiler extends BaseExprCompiler<DynamicAccessExprTok
 
     @Override
     public void write(DynamicAccessExprToken dynamic, boolean returnValue) {
-        expr.writeDynamicAccessPrepare(dynamic, false);
+        ExpressionStmtCompiler.NullsafeGuard guard = null;
+        boolean readableProperty = !(dynamic instanceof DynamicAccessAssignExprToken)
+                && !(dynamic instanceof DynamicAccessUnsetExprToken)
+                && !(dynamic instanceof DynamicAccessEmptyExprToken)
+                && !(dynamic instanceof DynamicAccessIssetExprToken)
+                && !(dynamic instanceof DynamicAccessGetRefExprToken);
+        if (dynamic.isNullsafe() || readableProperty) {
+            guard = expr.writeDynamicAccessGuard(dynamic);
+            expr.writeDynamicAccessAfterGuard(dynamic, false);
+        } else {
+            expr.writeDynamicAccessPrepare(dynamic, false);
+        }
 
         if (dynamic.getFieldExpr() == null && dynamic.getField() instanceof NameToken && !method.clazz.statement.isTrait()) {
             expr.writeGetStatic("$CALL_PROP_CACHE", PropertyCallCache.class);
@@ -80,5 +91,6 @@ public class DynamicAccessCompiler extends BaseExprCompiler<DynamicAccessExprTok
                     PropertyCallCache.class, int.class
             );
         }
+        if (guard != null) expr.finishDynamicAccessGuard(guard);
     }
 }

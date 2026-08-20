@@ -52,7 +52,7 @@ public class NewValueCompiler extends BaseExprCompiler<NewExprToken> {
         }
 
         expr.writePushTraceInfo(token);
-        expr.writePushParameters(token.getParameters());
+        expr.writePushParameters(token);
 
         if (staticName) {
             int cacheIndex = method.clazz.getAndIncCallClassCount();

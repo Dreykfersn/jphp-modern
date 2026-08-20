@@ -9,7 +9,7 @@ import php.runtime.reflection.ClassEntity;
 
 import java.util.*;
 
-public class ClassStmtToken extends StmtToken {
+public class ClassStmtToken extends StmtToken implements AttributeAware {
     private Modifier modifier;
     private boolean isFinal;
     private boolean isAbstract;
@@ -30,6 +30,7 @@ public class ClassStmtToken extends StmtToken {
     private Map<String, Replacement> replacements;
 
     private ClassEntity.Type classType = ClassEntity.Type.CLASS;
+    private List<AttributeStmtToken> attributes = Collections.emptyList();
 
     protected ClassStmtToken(TokenMeta meta, TokenType type) {
         super(meta, type);
@@ -41,6 +42,15 @@ public class ClassStmtToken extends StmtToken {
 
     public ClassStmtToken(TokenMeta meta) {
         this(meta, TokenType.T_CLASS);
+    }
+
+    @Override
+    public List<AttributeStmtToken> getAttributes() { return attributes; }
+
+    @Override
+    public void setAttributes(List<AttributeStmtToken> attributes) {
+        this.attributes = attributes == null ? Collections.<AttributeStmtToken>emptyList()
+                : new ArrayList<AttributeStmtToken>(attributes);
     }
 
     public boolean isInterface() {

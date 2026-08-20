@@ -24,6 +24,7 @@ public class PropertyEntity extends Entity {
     protected Modifier modifier = Modifier.PUBLIC;
     private Memory defaultValue;
     private TypeDescriptor typeDescriptor;
+    private boolean promoted;
     protected DocumentComment docComment;
 
     protected boolean isStatic;
@@ -113,6 +114,14 @@ public class PropertyEntity extends Entity {
 
     public boolean isUninitializedByDefault() {
         return isTyped() && !isDefault;
+    }
+
+    public boolean isPromoted() {
+        return promoted;
+    }
+
+    public void setPromoted(boolean promoted) {
+        this.promoted = promoted;
     }
 
     public boolean isInitialized(IObject object) {
@@ -282,6 +291,7 @@ public class PropertyEntity extends Entity {
         propertyEntity.setGetter(getter);
         propertyEntity.setSetter(setter);
         propertyEntity.setTypeDescriptor(typeDescriptor);
+        propertyEntity.setPromoted(promoted);
         return propertyEntity;
     }
 

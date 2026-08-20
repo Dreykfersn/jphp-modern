@@ -36,6 +36,8 @@ public class MethodStmtToken extends FunctionStmtToken {
         setReturnHintType(token.returnHintType);
         setReturnHintTypeClass(token.returnHintTypeClass);
         setReturnOptional(token.returnOptional);
+        setReturnTypeDescriptor(token.getReturnTypeDescriptor());
+        setAttributes(token.getAttributes());
 
         labels = token.labels;
         variables = token.variables;

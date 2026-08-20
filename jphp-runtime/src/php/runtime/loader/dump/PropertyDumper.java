@@ -6,7 +6,7 @@ import php.runtime.loader.dump.io.DumpInputStream;
 import php.runtime.loader.dump.io.DumpOutputStream;
 import php.runtime.reflection.PropertyEntity;
 import php.runtime.reflection.support.TypeDescriptor;
-import php.runtime.reflection.support.TypeDescriptorCodec;
+import php.runtime.reflection.support.EntityMetadataCodec;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -45,7 +45,9 @@ public class PropertyDumper extends Dumper<PropertyEntity> {
         print.writeMemory(entity.getDefaultValue());
 
         // raw
-        print.writeRawData(TypeDescriptorCodec.encode(entity.getTypeDescriptor()));
+        print.writeRawData(EntityMetadataCodec.encode(
+                entity.getTypeDescriptor(), entity.isPromoted(), entity.getAttributes()
+        ));
     }
 
     @Override
@@ -61,10 +63,12 @@ public class PropertyDumper extends Dumper<PropertyEntity> {
         property.setDefaultValue(data.readMemory());
 
         byte[] raw = data.readRawData();
-        TypeDescriptor descriptor = TypeDescriptorCodec.decode(raw);
-        if (descriptor != null) {
-            property.setTypeDescriptor(descriptor);
+        EntityMetadataCodec.Decoded metadata = EntityMetadataCodec.decode(raw);
+        if (metadata.getTypeDescriptor() != null) {
+            property.setTypeDescriptor(metadata.getTypeDescriptor());
         }
+        property.setPromoted(metadata.isPromoted());
+        property.setAttributes(metadata.getAttributes());
         return property;
     }
 }

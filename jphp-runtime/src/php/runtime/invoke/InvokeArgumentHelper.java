@@ -12,10 +12,12 @@ import php.runtime.ext.core.classes.WrapJavaExceptions;
 import php.runtime.lang.ForeachIterator;
 import php.runtime.lang.Generator;
 import php.runtime.lang.exception.BaseTypeError;
+import php.runtime.lang.exception.BaseError;
 import php.runtime.memory.ArrayMemory;
 import php.runtime.memory.ObjectMemory;
 import php.runtime.memory.ReferenceMemory;
 import php.runtime.memory.helper.VariadicMemory;
+import php.runtime.memory.helper.NamedArgumentMemory;
 import php.runtime.reflection.ClassEntity;
 import php.runtime.reflection.MethodEntity;
 import php.runtime.reflection.ModuleEntity;
@@ -24,9 +26,91 @@ import php.runtime.reflection.ParameterEntity;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class InvokeArgumentHelper {
     private static final String INVALID_TYPE_MESSAGE = "Only arrays and Traversables can be unpacked";
+
+    private static Memory[] bindNamedArguments(Environment env, TraceInfo trace, Memory[] args,
+                                                ParameterEntity[] parameters, String callableName) {
+        if (args == null) {
+            return null;
+        }
+
+        boolean hasNamed = false;
+        for (Memory arg : args) {
+            if (arg instanceof NamedArgumentMemory) {
+                hasNamed = true;
+                break;
+            }
+        }
+        if (!hasNamed) {
+            return args;
+        }
+
+        if (parameters == null) {
+            env.exception(trace, BaseError.class, "%s() does not accept named arguments", callableName);
+            return args;
+        }
+
+        Map<String, Integer> indexes = new LinkedHashMap<String, Integer>();
+        int variadicIndex = -1;
+        for (int i = 0; i < parameters.length; i++) {
+            ParameterEntity parameter = parameters[i];
+            if (parameter.isVariadic()) {
+                variadicIndex = i;
+            } else if (parameter.isNameStable()) {
+                indexes.put(parameter.getName(), i);
+            }
+        }
+
+        List<Memory> overflow = new ArrayList<Memory>();
+        Memory[] bound = new Memory[parameters.length];
+        int positional = 0;
+        boolean namedSeen = false;
+
+        for (Memory raw : args) {
+            if (raw instanceof NamedArgumentMemory) {
+                namedSeen = true;
+                NamedArgumentMemory named = (NamedArgumentMemory) raw;
+                Integer index = indexes.get(named.getName());
+                if (index == null) {
+                    if (variadicIndex < 0) {
+                        env.exception(trace, BaseError.class, "Unknown named parameter $%s", named.getName());
+                    }
+                    overflow.add(raw);
+                    continue;
+                }
+                if (bound[index] != null) {
+                    env.exception(trace, BaseError.class,
+                            "Named parameter $%s overwrites previous argument", named.getName());
+                }
+                bound[index] = named.getArgument();
+            } else {
+                if (namedSeen) {
+                    env.exception(trace, BaseError.class, "Cannot use positional argument after named argument");
+                }
+                while (positional < bound.length && bound[positional] != null) {
+                    positional++;
+                }
+                if (positional < bound.length && positional != variadicIndex) {
+                    bound[positional++] = raw;
+                } else {
+                    overflow.add(raw);
+                }
+            }
+        }
+
+        int fixedLength = variadicIndex < 0 ? bound.length : variadicIndex;
+        int length = fixedLength + overflow.size();
+        Memory[] result = new Memory[length];
+        System.arraycopy(bound, 0, result, 0, fixedLength);
+        for (int i = 0; i < overflow.size(); i++) {
+            result[fixedLength + i] = overflow.get(i);
+        }
+        return result;
+    }
 
     private static Memory[] argsToPassed(Environment env, TraceInfo trace, Memory[] args, ParameterEntity[] parameters) {
         args = unpackArgs(env, trace, args, parameters);
@@ -114,6 +198,10 @@ public class InvokeArgumentHelper {
                                          ParameterEntity[] parameters,
                                          String originClassName, String originMethodName, String staticClassName,
                                          TraceInfo trace) {
+        String callableName = originMethodName == null
+                ? originClassName
+                : originClassName + "::" + originMethodName;
+        args = bindNamedArguments(env, trace, args, parameters, callableName);
         if (parameters == null) {
             return args;
         }
@@ -149,9 +237,20 @@ public class InvokeArgumentHelper {
                                 env.error(trace, "Cannot use positional argument after argument unpacking");
                             }
 
+                            String namedKey = null;
+                            if (arg instanceof NamedArgumentMemory) {
+                                NamedArgumentMemory named = (NamedArgumentMemory) arg;
+                                namedKey = named.getName();
+                                arg = named.getArgument();
+                            }
                             arg = typeHintArg(env, trace, param, arg, _i + 1, originClassName, originMethodName, staticClassName);
 
-                            variadicArgs.add(makeValue(param, arg, env, trace));
+                            Memory value = makeValue(param, arg, env, trace);
+                            if (namedKey == null) {
+                                variadicArgs.add(value);
+                            } else {
+                                variadicArgs.put(namedKey, value);
+                            }
                         }
 
                         i++;

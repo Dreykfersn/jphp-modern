@@ -15,6 +15,8 @@ import php.runtime.exceptions.support.ErrorType;
 import php.runtime.invoke.cache.FunctionCallCache;
 import php.runtime.invoke.cache.MethodCallCache;
 import php.runtime.lang.IObject;
+import php.runtime.lang.Closure;
+import php.runtime.lang.exception.BaseError;
 import php.runtime.lang.exception.BaseTypeError;
 import php.runtime.memory.ArrayMemory;
 import php.runtime.memory.ObjectMemory;
@@ -26,6 +28,49 @@ import php.runtime.reflection.support.TypeChecker;
 final public class InvokeHelper {
 
     private InvokeHelper() {
+    }
+
+    private static Memory createFirstClassClosure(Memory callable, Environment env, TraceInfo trace) {
+        Invoker invoker = Invoker.valueOf(env, null, callable);
+        if (invoker == null) {
+            firstClassCallableError(env, "Failed to create closure from callable %s", callable.toString());
+            return Memory.NULL;
+        }
+        if (invoker.canAccess(env) != 0) {
+            firstClassCallableError(env, "Cannot create closure from inaccessible callable %s", invoker.getName());
+            return Memory.NULL;
+        }
+        invoker.setTrace(trace);
+        invoker.setMemory(callable);
+        return ObjectMemory.valueOf(new Closure.ClosureInvoker(env, invoker));
+    }
+
+    private static void firstClassCallableError(Environment env, String message, Object... values) {
+        BaseError error = new BaseError(env);
+        error.__construct(env, StringMemory.valueOf(String.format(message, values)));
+        env.__throwException(error, false);
+    }
+
+    public static Memory createFunctionClosure(String function, Environment env, TraceInfo trace) {
+        return createFirstClassClosure(StringMemory.valueOf(function), env, trace);
+    }
+
+    public static Memory createStaticMethodClosure(String clazz, String method, Environment env, TraceInfo trace) {
+        ArrayMemory callable = new ArrayMemory();
+        callable.add(clazz);
+        callable.add(method);
+        return createFirstClassClosure(callable, env, trace);
+    }
+
+    public static Memory createMethodClosure(Memory object, String method, Environment env, TraceInfo trace) {
+        ArrayMemory callable = new ArrayMemory();
+        callable.add(object);
+        callable.add(method);
+        return createFirstClassClosure(callable, env, trace);
+    }
+
+    public static Memory createCallableClosure(Memory callable, Environment env, TraceInfo trace) {
+        return createFirstClassClosure(callable, env, trace);
     }
 
     public static void checkAccess(Environment env, TraceInfo trace, MethodEntity method) {

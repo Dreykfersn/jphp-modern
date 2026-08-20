@@ -37,7 +37,10 @@ public class ReflectionType extends BaseObject {
         TypeDescriptor named = descriptor != null && descriptor.getKind() == TypeDescriptor.Kind.NULLABLE
                 ? descriptor.getNestedType()
                 : descriptor;
-        this.name = StringMemory.valueOf(named == null ? "" : named.toString());
+        this.name = StringMemory.valueOf(named == null ? ""
+                : descriptor.getKind() == TypeDescriptor.Kind.NULLABLE
+                ? "?" + named.toString()
+                : named.toString());
         this.allowsNull = allowsNull || (descriptor != null && descriptor.allowsNull());
         this.isBuiltin = named != null && named.isBuiltin();
     }

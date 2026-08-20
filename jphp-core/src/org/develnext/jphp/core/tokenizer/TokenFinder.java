@@ -21,6 +21,7 @@ public class TokenFinder {
         put("/*", CommentToken.class);
         put("//", CommentToken.class);
         put("<<<", StringStartDocToken.class);
+        put("#[", AttributeStmtToken.class);
 
         put("+", PlusExprToken.class);
         put("-", MinusExprToken.class);
@@ -61,6 +62,7 @@ public class TokenFinder {
         put("@", SilentToken.class);
 
         put("->", DynamicAccessExprToken.class);
+        put("?->", NullsafeAccessExprToken.class);
         put("::", StaticAccessExprToken.class);
         put("=>", KeyValueExprToken.class);
 

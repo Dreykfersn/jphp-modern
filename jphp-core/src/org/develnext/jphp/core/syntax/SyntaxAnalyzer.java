@@ -103,6 +103,7 @@ public class SyntaxAnalyzer {
         generators.add(new NamespaceGenerator(this));
         generators.add(new UseGenerator(this));
         generators.add(new DeclareGenerator(this));
+        generators.add(new AttributeGenerator(this));
         generators.add(new ClassGenerator(this));
         generators.add(new ConstGenerator(this));
         generators.add(new FunctionGenerator(this));
@@ -223,8 +224,21 @@ public class SyntaxAnalyzer {
 
     public List<Token> process(ListIterator<Token> iterator){
         List<Token> result = new ArrayList<Token>();
+        List<AttributeStmtToken> pendingAttributes = new ArrayList<AttributeStmtToken>();
         while (iterator.hasNext()){
             Token gen = processNext(iterator);
+            if (gen instanceof AttributeStmtToken) {
+                pendingAttributes.add((AttributeStmtToken) gen);
+                continue;
+            }
+            if (!pendingAttributes.isEmpty()) {
+                if (!(gen instanceof AttributeAware)) {
+                    environment.error(gen.toTraceInfo(getContext()), php.runtime.exceptions.support.ErrorType.E_PARSE,
+                            "Attribute must precede a declaration");
+                }
+                ((AttributeAware) gen).setAttributes(pendingAttributes);
+                pendingAttributes = new ArrayList<AttributeStmtToken>();
+            }
             if (gen instanceof NamespaceStmtToken) {
                 List<Token> tree = ((NamespaceStmtToken) gen).getTree();
                 ((NamespaceStmtToken) gen).setTree(null);
@@ -243,6 +257,11 @@ public class SyntaxAnalyzer {
                 result.add(gen);
                 registerToken(gen);
             }
+        }
+        if (!pendingAttributes.isEmpty()) {
+            AttributeStmtToken dangling = pendingAttributes.get(pendingAttributes.size() - 1);
+            environment.error(dangling.toTraceInfo(getContext()), php.runtime.exceptions.support.ErrorType.E_PARSE,
+                    "Attribute must precede a declaration");
         }
         return result;
     }

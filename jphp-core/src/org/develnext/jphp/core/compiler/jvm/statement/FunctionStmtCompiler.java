@@ -44,6 +44,7 @@ public class FunctionStmtCompiler extends StmtCompiler<FunctionEntity> {
 
         entity.setInternalName(compiler.getModule().getInternalName() + "_func" + statement.getId());
         entity.setTrace(statement.toTraceInfo(compiler.getContext()));
+        entity.setAttributes(AttributeCompiler.compile(compiler, statement.getAttributes()));
 
         if (statement.getDocComment() != null)
             entity.setDocComment(new DocumentComment(statement.getDocComment().getComment()));

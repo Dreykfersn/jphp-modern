@@ -9,6 +9,7 @@ import php.runtime.loader.dump.io.DumpInputStream;
 import php.runtime.loader.dump.io.DumpOutputStream;
 import php.runtime.reflection.*;
 import php.runtime.reflection.helper.GeneratorEntity;
+import php.runtime.reflection.support.EntityMetadataCodec;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -119,7 +120,7 @@ public class ClassDumper extends Dumper<ClassEntity> {
         }
 
         // addition raw data
-        printer.writeRawData(null);
+        printer.writeRawData(EntityMetadataCodec.encode(null, false, entity.getAttributes()));
     }
 
     @Override
@@ -238,7 +239,8 @@ public class ClassDumper extends Dumper<ClassEntity> {
         }
 
         entity.setData(data.readRawData(Integer.MAX_VALUE));
-        data.readRawData();
+        EntityMetadataCodec.Decoded metadata = EntityMetadataCodec.decode(data.readRawData());
+        entity.setAttributes(metadata.getAttributes());
 
         entity.doneDeclare();
         return entity;

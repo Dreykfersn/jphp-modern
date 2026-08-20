@@ -372,6 +372,8 @@ public class ClassStmtCompiler extends StmtCompiler<ClassEntity> {
                 prop.setDefault(property.getValue() != null);
                 prop.setTrace(property.toTraceInfo(compiler.getContext()));
                 prop.setTypeDescriptor(property.getTypeDescriptor());
+                prop.setPromoted(property.isPromoted());
+                prop.setAttributes(AttributeCompiler.compile(compiler, property.getAttributes()));
 
                 if (value != null && property.getTypeDescriptor() != null) {
                     TypeChecker checker = TypeChecker.of(property.getTypeDescriptor());
@@ -1095,6 +1097,7 @@ public class ClassStmtCompiler extends StmtCompiler<ClassEntity> {
     @Override
     public ClassEntity compile() {
         entity = new ClassEntity(compiler.getContext());
+        entity.setAttributes(AttributeCompiler.compile(compiler, statement.getAttributes()));
         entity.setId(compiler.getScope().nextClassIndex());
 
         entity.setFinal(statement.isFinal());

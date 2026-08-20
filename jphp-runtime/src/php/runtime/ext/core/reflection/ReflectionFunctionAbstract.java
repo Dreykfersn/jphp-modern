@@ -31,6 +31,17 @@ abstract public class ReflectionFunctionAbstract extends Reflection {
     abstract protected AbstractFunctionEntity getEntity();
     protected ClosureEntity getClosureEntity() { return null; }
 
+    @Signature({
+            @php.runtime.annotation.Reflection.Arg(value = "name", optional = @php.runtime.annotation.Reflection.Optional("NULL")),
+            @php.runtime.annotation.Reflection.Arg(value = "flags", type = php.runtime.common.HintType.INT,
+                    optional = @php.runtime.annotation.Reflection.Optional(value = "0", type = php.runtime.common.HintType.INT))
+    })
+    public Memory getAttributes(Environment env, Memory... args) {
+        if (getClosureEntity() != null) return new php.runtime.memory.ArrayMemory().toConstant();
+        return ReflectionAttribute.attributes(env, getEntity(),
+                getEntity() instanceof php.runtime.reflection.MethodEntity ? 4 : 2, args);
+    }
+
     @Signature
     public Memory getClosureScopeClass(Environment env, Memory... args){
         IObject instance = getInstance();

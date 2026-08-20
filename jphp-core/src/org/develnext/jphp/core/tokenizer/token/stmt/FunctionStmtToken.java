@@ -14,7 +14,7 @@ import php.runtime.reflection.support.TypeDescriptor;
 
 import java.util.*;
 
-public class FunctionStmtToken extends StmtToken {
+public class FunctionStmtToken extends StmtToken implements AttributeAware {
     protected Modifier modifier;
     protected NamespaceStmtToken namespace;
     protected NameToken name;
@@ -52,6 +52,7 @@ public class FunctionStmtToken extends StmtToken {
     protected boolean isGenerator = false;
 
     private Map<Token, ExpressionInfo> typeInfo;
+    protected List<AttributeStmtToken> attributes = Collections.emptyList();
 
     public FunctionStmtToken(TokenMeta meta) {
         super(meta, TokenType.T_FUNCTION);
@@ -323,6 +324,15 @@ public class FunctionStmtToken extends StmtToken {
         if (returnHintTypeClass != null) {
             this.returnTypeDescriptor = TypeDescriptor.className(returnHintTypeClass.getName());
         }
+    }
+
+    @Override
+    public List<AttributeStmtToken> getAttributes() { return attributes; }
+
+    @Override
+    public void setAttributes(List<AttributeStmtToken> attributes) {
+        this.attributes = attributes == null ? Collections.<AttributeStmtToken>emptyList()
+                : new ArrayList<AttributeStmtToken>(attributes);
     }
 
     public TypeDescriptor getReturnTypeDescriptor() {

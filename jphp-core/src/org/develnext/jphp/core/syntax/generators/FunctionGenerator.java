@@ -19,6 +19,7 @@ import org.develnext.jphp.core.tokenizer.token.stmt.*;
 
 import java.util.*;
 import php.runtime.reflection.support.TypeDescriptor;
+import php.runtime.common.Modifier;
 
 public class FunctionGenerator extends Generator<FunctionStmtToken> {
 
@@ -63,6 +64,11 @@ public class FunctionGenerator extends Generator<FunctionStmtToken> {
         ExprStmtToken value = null;
 
         Token next = nextToken(iterator);
+        List<AttributeStmtToken> attributes = new ArrayList<AttributeStmtToken>();
+        while (next instanceof AttributeStmtToken) {
+            attributes.add(analyzer.generator(AttributeGenerator.class).getToken(next, iterator));
+            next = nextToken(iterator);
+        }
         if (next instanceof CommaToken || isClosedBrace(next, BraceExprToken.Kind.SIMPLE))
             return null;
 
@@ -70,6 +76,18 @@ public class FunctionGenerator extends Generator<FunctionStmtToken> {
         HintType hintType = null;
         TypeDescriptor typeDescriptor = null;
         boolean optional = false;
+        Modifier promotedModifier = null;
+
+        if (next instanceof PublicStmtToken) {
+            promotedModifier = Modifier.PUBLIC;
+            next = nextToken(iterator);
+        } else if (next instanceof ProtectedStmtToken) {
+            promotedModifier = Modifier.PROTECTED;
+            next = nextToken(iterator);
+        } else if (next instanceof PrivateStmtToken) {
+            promotedModifier = Modifier.PRIVATE;
+            next = nextToken(iterator);
+        }
 
         if (next instanceof ValueIfElseToken || next instanceof SelfExprToken
                 || next instanceof NameToken || next instanceof NullExprToken
@@ -129,6 +147,12 @@ public class FunctionGenerator extends Generator<FunctionStmtToken> {
         argument.setVariadic(isVariadic);
         argument.setValue(value);
         argument.setOptional(optional);
+        argument.setPromotedModifier(promotedModifier);
+        argument.setAttributes(attributes);
+
+        if (argument.isPromoted() && analyzer.getFunction() != null) {
+            analyzer.getFunction().variable(argument.getName()).setUsed(true);
+        }
 
         if (argument.isReference() && argument.getValue() != null)
             analyzer.getFunction().variable(argument.getName()).setUsed(true);

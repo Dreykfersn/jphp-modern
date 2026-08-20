@@ -29,6 +29,14 @@ public class ReflectionParameter extends Reflection implements Reflector {
     private ObjectMemory cachedFunction;
     private int position;
 
+    @Signature({
+            @Arg(value = "name", optional = @Optional("NULL")),
+            @Arg(value = "flags", type = HintType.INT, optional = @Optional(value = "0", type = HintType.INT))
+    })
+    public Memory getAttributes(Environment env, Memory... args) {
+        return ReflectionAttribute.attributes(env, entity, 32, args);
+    }
+
     public ReflectionParameter(Environment env, ClassEntity clazz) {
         super(env, clazz);
     }
@@ -236,6 +244,11 @@ public class ReflectionParameter extends Reflection implements Reflector {
     @Signature
     public Memory isPassedByReference(Environment env, Memory... args) {
         return entity.isPassedByReference() ? Memory.TRUE : Memory.FALSE;
+    }
+
+    @Signature
+    public Memory isPromoted(Environment env, Memory... args) {
+        return entity.isPromoted() ? Memory.TRUE : Memory.FALSE;
     }
 
     @Signature

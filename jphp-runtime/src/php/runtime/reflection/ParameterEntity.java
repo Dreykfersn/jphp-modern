@@ -39,6 +39,8 @@ public class ParameterEntity extends Entity {
     protected boolean used = true;
     protected boolean nullable = false;
     protected boolean variadic = false;
+    protected boolean nameStable = true;
+    protected boolean promoted;
 
     public ParameterEntity(Context context) {
         super(context);
@@ -344,6 +346,23 @@ public class ParameterEntity extends Entity {
 
     public void setVariadic(boolean variadic) {
         this.variadic = variadic;
+    }
+
+    /** Whether the parameter name is explicit callable metadata and public ABI. */
+    public boolean isNameStable() {
+        return nameStable;
+    }
+
+    public void setNameStable(boolean nameStable) {
+        this.nameStable = nameStable;
+    }
+
+    public boolean isPromoted() {
+        return promoted;
+    }
+
+    public void setPromoted(boolean promoted) {
+        this.promoted = promoted;
     }
 
     @Override

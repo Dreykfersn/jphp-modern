@@ -11,7 +11,7 @@ import php.runtime.reflection.DocumentComment;
 import php.runtime.reflection.MethodEntity;
 import php.runtime.reflection.ParameterEntity;
 import php.runtime.reflection.support.TypeDescriptor;
-import php.runtime.reflection.support.TypeDescriptorCodec;
+import php.runtime.reflection.support.EntityMetadataCodec;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -88,7 +88,9 @@ public class MethodDumper extends Dumper<MethodEntity> {
         }
 
         // raw data
-        print.writeRawData(TypeDescriptorCodec.encode(entity.getReturnTypeDescriptor()));
+        print.writeRawData(EntityMetadataCodec.encode(
+                entity.getReturnTypeDescriptor(), false, entity.getAttributes()
+        ));
     }
 
     @Override
@@ -154,10 +156,11 @@ public class MethodDumper extends Dumper<MethodEntity> {
             entity.getParameters()[i] = param;
         }
 
-        TypeDescriptor returnType = TypeDescriptorCodec.decode(data.readRawData());
-        if (returnType != null) {
-            entity.setReturnTypeDescriptor(returnType);
+        EntityMetadataCodec.Decoded metadata = EntityMetadataCodec.decode(data.readRawData());
+        if (metadata.getTypeDescriptor() != null) {
+            entity.setReturnTypeDescriptor(metadata.getTypeDescriptor());
         }
+        entity.setAttributes(metadata.getAttributes());
         return entity;
     }
 }

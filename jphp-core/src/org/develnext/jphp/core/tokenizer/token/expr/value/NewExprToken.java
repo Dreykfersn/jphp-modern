@@ -7,11 +7,13 @@ import org.develnext.jphp.core.tokenizer.token.expr.ValueExprToken;
 import org.develnext.jphp.core.tokenizer.token.stmt.ExprStmtToken;
 
 import java.util.List;
+import java.util.ArrayList;
 
 public class NewExprToken extends ValueExprToken implements CallableExprToken {
     private Token name;
     private ExprStmtToken exprName;
     private List<ExprStmtToken> parameters;
+    private List<String> parameterNames;
 
     public NewExprToken(TokenMeta meta) {
         super(meta, TokenType.T_NEW);
@@ -47,6 +49,27 @@ public class NewExprToken extends ValueExprToken implements CallableExprToken {
 
     public void setParameters(List<ExprStmtToken> parameters) {
         this.parameters = parameters;
+    }
+
+    public List<String> getParameterNames() {
+        if (parameterNames == null) {
+            parameterNames = new ArrayList<String>();
+            for (int i = 0; parameters != null && i < parameters.size(); i++) {
+                parameterNames.add(null);
+            }
+        }
+        return parameterNames;
+    }
+
+    public void setParameterNames(List<String> parameterNames) {
+        this.parameterNames = parameterNames;
+    }
+
+    public boolean hasNamedParameters() {
+        for (String name : getParameterNames()) {
+            if (name != null) return true;
+        }
+        return false;
     }
 
     @Override

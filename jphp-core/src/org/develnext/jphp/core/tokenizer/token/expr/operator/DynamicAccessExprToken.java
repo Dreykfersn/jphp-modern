@@ -10,6 +10,7 @@ import org.develnext.jphp.core.tokenizer.token.stmt.ExprStmtToken;
 public class DynamicAccessExprToken extends OperatorExprToken {
     protected ValueExprToken field;
     protected ExprStmtToken fieldExpr;
+    private boolean nullsafe;
 
     public DynamicAccessExprToken(TokenMeta meta) {
         super(meta, TokenType.T_OBJECT_OPERATOR);
@@ -29,6 +30,14 @@ public class DynamicAccessExprToken extends OperatorExprToken {
 
     public void setFieldExpr(ExprStmtToken fieldExpr) {
         this.fieldExpr = fieldExpr;
+    }
+
+    public boolean isNullsafe() {
+        return nullsafe;
+    }
+
+    protected void setNullsafe(boolean nullsafe) {
+        this.nullsafe = nullsafe;
     }
 
     @Override

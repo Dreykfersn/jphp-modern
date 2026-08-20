@@ -110,6 +110,14 @@ public class ReflectionProperty extends Reflection implements Reflector {
         return new StringMemory(entity.getName());
     }
 
+    @Signature({
+            @Arg(value = "name", optional = @Optional("NULL")),
+            @Arg(value = "flags", type = HintType.INT, optional = @Optional(value = "0", type = HintType.INT))
+    })
+    public Memory getAttributes(Environment env, Memory... args) {
+        return ReflectionAttribute.attributes(env, entity, 8, args);
+    }
+
     @Signature
     public Memory hasType(Environment env, Memory... args) {
         return entity.isTyped() ? Memory.TRUE : Memory.FALSE;
@@ -190,6 +198,11 @@ public class ReflectionProperty extends Reflection implements Reflector {
     @Signature
     public Memory isStatic(Environment env, Memory... args){
         return entity.isStatic() ? Memory.TRUE : Memory.FALSE;
+    }
+
+    @Signature
+    public Memory isPromoted(Environment env, Memory... args) {
+        return entity.isPromoted() ? Memory.TRUE : Memory.FALSE;
     }
 
     @Signature(@Arg("accessible"))

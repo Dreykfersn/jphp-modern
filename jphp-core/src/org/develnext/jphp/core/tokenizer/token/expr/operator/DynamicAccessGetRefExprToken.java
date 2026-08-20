@@ -5,5 +5,6 @@ public class DynamicAccessGetRefExprToken extends DynamicAccessExprToken {
         super(token.getMeta());
         setField(token.getField());
         setFieldExpr(token.getFieldExpr());
+        setNullsafe(token.isNullsafe());
     }
 }

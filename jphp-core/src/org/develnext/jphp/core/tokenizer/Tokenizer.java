@@ -5,6 +5,7 @@ import org.develnext.jphp.core.tokenizer.token.*;
 import org.develnext.jphp.core.tokenizer.token.expr.ValueExprToken;
 import org.develnext.jphp.core.tokenizer.token.expr.value.StringExprToken;
 import org.develnext.jphp.core.tokenizer.token.stmt.EchoRawToken;
+import org.develnext.jphp.core.tokenizer.token.stmt.AttributeStmtToken;
 import php.runtime.common.Directive;
 import php.runtime.common.Messages;
 import php.runtime.env.Context;
@@ -707,6 +708,17 @@ public class Tokenizer {
             }
 
             if (first && (!init || prevToken == null)){
+                if (ch == '#' && currentPosition + 1 < codeLength && code.charAt(currentPosition + 1) == '[') {
+                    int attributeStart = currentPosition;
+                    currentPosition++;
+                    relativePosition++;
+                    TokenMeta meta = new TokenMeta("#[", startLine, currentLine,
+                            startRelativePosition, relativePosition);
+                    meta.setStartIndex(attributeStart);
+                    meta.setEndIndex(currentPosition + 1);
+                    return buildToken(AttributeStmtToken.class, meta);
+                }
+
                 // numbers: integers, doubles, hex
                 if (Character.isDigit(ch)
                         || (ch == '.' && prevToken == null

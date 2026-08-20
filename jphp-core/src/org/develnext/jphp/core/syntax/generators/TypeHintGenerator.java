@@ -72,7 +72,8 @@ public class TypeHintGenerator extends Generator<Token> {
             Token atomic = nextTokenSensitive(iterator);
             Member member = parseAtomic(atomic, iterator, usage);
             if (member.descriptor.getKind() == TypeDescriptor.Kind.BUILTIN
-                    && member.descriptor.getBuiltinType() == HintType.NULL) {
+                    && (member.descriptor.getBuiltinType() == HintType.NULL
+                    || member.descriptor.getBuiltinType() == HintType.MIXED)) {
                 unexpectedToken(atomic, "nullable non-void type");
             }
             if (isUnion(member.next) || isIntersection(member.next, iterator, usage)) {
@@ -168,7 +169,7 @@ public class TypeHintGenerator extends Generator<Token> {
         } else if (token instanceof NameToken) {
             String source = ((NameToken) token).getName();
             HintType builtin = builtin(source);
-            if (builtin == null && ("mixed".equalsIgnoreCase(source) || "never".equalsIgnoreCase(source))) {
+            if (builtin == null && "never".equalsIgnoreCase(source)) {
                 unexpectedToken(token, "supported declared type");
             }
             descriptor = builtin == null
@@ -228,6 +229,10 @@ public class TypeHintGenerator extends Generator<Token> {
             }
             if (member.getKind() == TypeDescriptor.Kind.NULLABLE) {
                 unexpectedToken(token, "T|null instead of nullable union member");
+            }
+            if (member.getKind() == TypeDescriptor.Kind.BUILTIN
+                    && member.getBuiltinType() == HintType.MIXED) {
+                unexpectedToken(token, "standalone mixed type");
             }
             String key = member.toString().toLowerCase();
             if (!seen.add(key)) {

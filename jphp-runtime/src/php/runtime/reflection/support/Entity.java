@@ -9,6 +9,9 @@ import php.runtime.env.TraceInfo;
 import java.lang.reflect.InvocationTargetException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.Collections;
 
 abstract public class Entity {
     private Map<String, Object> additionalData = new HashMap<String, Object>();
@@ -26,6 +29,7 @@ abstract public class Entity {
     protected byte[] data;
 
     protected boolean useJavaLikeNames = false;
+    private List<AttributeEntity> attributes = Collections.emptyList();
 
     public Entity(Context context) {
         this.context = context;
@@ -33,6 +37,16 @@ abstract public class Entity {
 
     public boolean isUseJavaLikeNames() {
         return useJavaLikeNames;
+    }
+
+    public List<AttributeEntity> getAttributes() {
+        return attributes;
+    }
+
+    public void setAttributes(List<AttributeEntity> attributes) {
+        this.attributes = attributes == null || attributes.isEmpty()
+                ? Collections.<AttributeEntity>emptyList()
+                : Collections.unmodifiableList(new ArrayList<AttributeEntity>(attributes));
     }
 
     public boolean isLoaded(){

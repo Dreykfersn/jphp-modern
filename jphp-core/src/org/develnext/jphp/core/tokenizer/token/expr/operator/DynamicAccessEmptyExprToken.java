@@ -9,6 +9,7 @@ public class DynamicAccessEmptyExprToken extends DynamicAccessExprToken {
         super(token.getMeta());
         setField(token.getField());
         setFieldExpr(token.getFieldExpr());
+        setNullsafe(token.isNullsafe());
     }
 
     public ExprStmtToken getValue() {

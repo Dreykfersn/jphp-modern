@@ -62,6 +62,14 @@ public class ReflectionClass extends Reflection {
         return new StringMemory(entity.getName());
     }
 
+    @Signature({
+            @Arg(value = "name", optional = @Optional("NULL")),
+            @Arg(value = "flags", type = HintType.INT, optional = @Optional(value = "0", type = HintType.INT))
+    })
+    public Memory getAttributes(Environment env, Memory... args) {
+        return ReflectionAttribute.attributes(env, entity, 1, args);
+    }
+
     @Signature(@Arg("name"))
     public Memory getConstant(Environment env, Memory... args) {
         ConstantEntity constantEntity = entity.findConstant(args[0].toString());

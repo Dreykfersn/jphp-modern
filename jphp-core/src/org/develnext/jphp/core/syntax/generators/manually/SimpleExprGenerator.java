@@ -393,16 +393,51 @@ public class SimpleExprGenerator extends Generator<ExprStmtToken> {
         return result;
     }
 
-    protected CallExprToken processCall(Token previous, Token current, ListIterator<Token> iterator){
+    public CallExprToken processCall(Token previous, Token current, ListIterator<Token> iterator){
         ExprStmtToken param;
 
         List<ExprStmtToken> parameters = new ArrayList<>();
+        List<String> parameterNames = new ArrayList<String>();
+        Set<String> usedParameterNames = new HashSet<String>();
+        boolean namedParameterSeen = false;
+        boolean firstClassCallable = false;
         do {
+            Token first = nextToken(iterator);
+            if (isClosedBrace(first, SIMPLE)) {
+                break;
+            }
+
+            if (first instanceof ArgumentUnpackExprToken && isClosedBrace(nextTokenAndPrev(iterator), SIMPLE)) {
+                iterator.next();
+                firstClassCallable = true;
+                break;
+            }
+
+            String parameterName = null;
+            if (first instanceof NameToken && nextTokenAndPrev(iterator) instanceof ColonToken) {
+                parameterName = ((NameToken) first).getName();
+                iterator.next();
+                first = nextToken(iterator);
+                namedParameterSeen = true;
+                if (!usedParameterNames.add(parameterName)) {
+                    analyzer.getEnvironment().error(
+                            first.toTraceInfo(analyzer.getContext()), ErrorType.E_COMPILE_ERROR,
+                            "Named parameter $%s overwrites previous argument", parameterName
+                    );
+                }
+            } else if (namedParameterSeen && !(first instanceof ArgumentUnpackExprToken)) {
+                analyzer.getEnvironment().error(
+                        first.toTraceInfo(analyzer.getContext()), ErrorType.E_COMPILE_ERROR,
+                        "Cannot use positional argument after named argument"
+                );
+            }
+
             param = analyzer.generator(SimpleExprGenerator.class)
-                    .getNextExpression(nextToken(iterator), iterator, Separator.COMMA, SIMPLE);
+                    .getNextExpression(first, iterator, Separator.COMMA, SIMPLE);
 
             if (param != null) {
                 parameters.add(param);
+                parameterNames.add(parameterName);
                 if (param.isSingle()){
                     if (param.getTokens().get(0) instanceof VariableExprToken) {
                         if (analyzer.getFunction() != null)
@@ -446,6 +481,8 @@ public class SimpleExprGenerator extends Generator<ExprStmtToken> {
         }
 
         result.setParameters(parameters);
+        result.setParameterNames(parameterNames);
+        result.setFirstClassCallable(firstClassCallable);
 
         if (analyzer.getFunction() != null){
             analyzer.getFunction().setCallsExist(true);
@@ -635,6 +672,12 @@ public class SimpleExprGenerator extends Generator<ExprStmtToken> {
         if (iterator.hasNext()){
             next = iterator.next();
             if (next instanceof AssignableOperatorToken){
+                if (result.isNullsafe()) {
+                    analyzer.getEnvironment().error(
+                            result.toTraceInfo(analyzer.getContext()), ErrorType.E_COMPILE_ERROR,
+                            "Can't use nullsafe operator in write context"
+                    );
+                }
                 DynamicAccessAssignExprToken dResult = new DynamicAccessAssignExprToken(result);
                 dResult.setAssignOperator(next);
 
@@ -829,19 +872,12 @@ public class SimpleExprGenerator extends Generator<ExprStmtToken> {
 
         next = nextToken(iterator);
         if (isOpenedBrace(next, SIMPLE)){
-            ExprStmtToken param;
-            List<ExprStmtToken> parameters = new ArrayList<ExprStmtToken>();
-            do {
-                param = analyzer.generator(SimpleExprGenerator.class)
-                        .getToken(nextToken(iterator), iterator, true, SIMPLE);
-
-                if (param != null)
-                    parameters.add(param);
-            } while (param != null);
-            nextToken(iterator);
-            result.setParameters(parameters);
+            CallExprToken arguments = processCall(result, next, iterator);
+            result.setParameters(arguments.getParameters());
+            result.setParameterNames(arguments.getParameterNames());
         } else {
             result.setParameters(new ArrayList<ExprStmtToken>());
+            result.setParameterNames(new ArrayList<String>());
             iterator.previous();
         }
 
@@ -1566,6 +1602,15 @@ public class SimpleExprGenerator extends Generator<ExprStmtToken> {
                     tokens.add(current);
                     needBreak = true;
                 }
+            } else if (current instanceof ThrowStmtToken) {
+                ThrowExprToken expression = new ThrowExprToken(current.getMeta());
+                ExprStmtToken exception = analyzer.generator(SimpleExprGenerator.class).getNextExpression(
+                        nextToken(iterator), iterator, separator, closedBraceKind
+                );
+                if (exception == null) unexpectedToken(current);
+                expression.setException(exception);
+                current = expression;
+                tokens.add(current);
             } else if (current instanceof CommaToken){
                 if (separator == Separator.COMMA || separator == Separator.COMMA_OR_SEMICOLON){
                     if (tokens.isEmpty())
