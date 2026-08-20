@@ -564,7 +564,7 @@ public class MethodStmtCompiler extends StmtCompiler<MethodEntity> {
             }
         } else {
             writeHeader();
-            writePromotedPropertyInitializers();
+            boolean hasPromotedPropertyInitializers = writePromotedPropertyInitializers();
 
             if (statement.isGenerator()) {
                 entity.setEmpty(false);
@@ -605,7 +605,7 @@ public class MethodStmtCompiler extends StmtCompiler<MethodEntity> {
             } else {
                 ExpressionStmtCompiler expr = new ExpressionStmtCompiler(this, null);
 
-                entity.setEmpty(true);
+                entity.setEmpty(!hasPromotedPropertyInitializers);
 
                 if (entity.getResult() == null) {
                     entity.setResult(Memory.UNDEFINED);
@@ -641,14 +641,16 @@ public class MethodStmtCompiler extends StmtCompiler<MethodEntity> {
         return entity;
     }
 
-    private void writePromotedPropertyInitializers() {
+    private boolean writePromotedPropertyInitializers() {
         if (statement == null || !"__construct".equalsIgnoreCase(statement.getName().getName())) {
-            return;
+            return false;
         }
 
         ExpressionStmtCompiler expr = new ExpressionStmtCompiler(this, null);
+        boolean written = false;
         for (ArgumentStmtToken argument : statement.getArguments()) {
             if (!argument.isPromoted()) continue;
+            written = true;
 
             expr.writePushThis();
             expr.writeVarLoad(argument.getName().getName());
@@ -664,6 +666,7 @@ public class MethodStmtCompiler extends StmtCompiler<MethodEntity> {
             );
             expr.writePopAll(1);
         }
+        return written;
     }
 
 

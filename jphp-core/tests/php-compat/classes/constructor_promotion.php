@@ -16,8 +16,18 @@ class PromotedExample
     }
 }
 
+class SilentPromoted
+{
+    public function __construct(public string $value)
+    {
+    }
+}
+
 $value = new PromotedExample(note: 'named', id: 42);
 echo $value->snapshot(), "\n";
+
+$silent = new SilentPromoted(value: 'initialized');
+echo $silent->value, "\n";
 
 $properties = (new ReflectionClass(PromotedExample::class))->getProperties();
 foreach ($properties as $property) {
