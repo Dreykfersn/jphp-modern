@@ -1,85 +1,58 @@
 # JPHP Modern architecture baseline
 
-JPHP Modern remains a PHP-to-JVM compiler and runtime. Phase 9 does not rename
-the Maven artifacts or replace the compiler. It establishes explicit ownership
-for PHP compatibility work and adds one modern expression through every layer.
+JPHP Modern remains a PHP-to-JVM compiler and runtime. Phases 9 through 9.2
+extend the existing pipeline without renaming Maven artifacts, replacing
+extension annotations, raising bytecode targets or adding a global language
+profile.
 
 ## Current pipeline
 
 1. `Tokenizer` and `TokenFinder` create typed lexical tokens.
-2. `SyntaxAnalyzer` delegates to syntax generators such as
-   `SimpleExprGenerator` and `FunctionGenerator`.
-3. Statements and values are typed token objects. Expressions are converted by
-   `ASMExpression` from infix tokens to a postfix expression form.
-4. `JvmCompiler` and statement compilers emit ASM bytecode.
-5. `Memory`, reflection entities and invoke helpers provide runtime semantics.
-6. Core and optional extensions register native JVM functions and classes.
+2. `SyntaxAnalyzer` delegates declaration and expression parsing to syntax
+   generators.
+3. AST token objects retain call names, attributes, promoted-property flags and
+   structural type descriptors.
+4. `JvmCompiler` statement compilers emit ASM bytecode.
+5. Reflection entities, `Memory`, invoke helpers and object helpers enforce
+   runtime behavior.
+6. Versioned dump metadata reconnects compiler output to cached modules.
+7. Core and optional extensions register native JVM functions and classes.
 
-The Phase 9 pipe path is:
-
-`|>` -> `PipeExprToken` -> postfix expression -> `PipeCompiler` ->
-`InvokeHelper.callAny(value as sole argument)`.
-
-`PipeCompiler` stores the left value in a compiler temporary before evaluating
-the right callable. This preserves PHP's left-to-right observable evaluation.
-
-Phase 9.1 adds two structural paths:
+The modern feature paths are deliberately explicit:
 
 - declarations -> `TypeHintGenerator` -> `TypeDescriptor` -> entity metadata ->
-  `TypeChecker.Structural` -> reflection and versioned dump raw-data;
-- `match` -> `MatchExprToken` with explicit arms -> `MatchValueCompiler` ->
-  strict `Memory.identical` branches and `UnhandledMatchError`.
-
-## Audit findings by layer
-
-- **Lexer:** deterministic hand-written scanner; operators up to three
-  characters; modern keywords/operators are largely absent.
-- **Parser:** generator-based and extensible for bounded syntax families. A
-  total rewrite is not justified for the pipe operator.
-- **Expression model:** ordinary prefix/binary operators remain postfix tokens;
-  `match` demonstrates the structured-node route required by non-binary modern
-  expressions. Named arguments and property hooks still need dedicated models.
-- **Type model:** `TypeDescriptor` represents built-in, class, nullable, union,
-  intersection, and DNF trees. Legacy `HintType` and class-name accessors remain
-  available for simple declarations.
-- **Compiler:** typed statement compilers emit JVM bytecode. Pipe is lowered at
-  compile time and adds no general runtime mode.
-- **Runtime:** dynamic `Memory` values and `InvokeHelper` already support
-  callable strings closures arrays and invokable objects.
-- **Reflection:** composite declarations retain structure through
-  `ReflectionNamedType`, `ReflectionUnionType`, and
-  `ReflectionIntersectionType`. PHP attributes remain unsupported.
-- **Extensions:** Java annotation metadata is an internal extension mechanism;
-  it is not PHP 8 attribute syntax.
+  structural validation -> reflection/dumps;
+- call arguments -> `CallExprToken` name/value pairs -> bytecode in source
+  evaluation order -> `InvokeArgumentHelper` binding against
+  `ParameterEntity.name`;
+- `?->` -> nullsafe access token -> pre-argument receiver guard -> internal
+  short-circuit sentinel -> the final PHP `null` value;
+- promoted constructor parameter -> real `PropertyEntity` plus parameter
+  metadata -> initialization before the user constructor body;
+- PHP attribute token groups -> scalar constant evaluator ->
+  `AttributeEntity` -> versioned dump data -> PHP reflection;
+- callable `...` marker -> call AST flag distinct from unpack -> runtime
+  `Closure` creation with access checks.
 
 ## Compatibility boundaries
 
-Core language, standard library and optional extensions are tracked separately.
-An unsupported C extension does not block parser progress. Conversely a parser
-feature is not supported until its runtime and reflection behavior required by
-PHP are wired and tested.
+`TypeDescriptor`, PHP attribute metadata and PHP reflection are runtime
+implementation details. They do not cross into DevelNext editor, Designer,
+project-system or platform APIs. Historical Java annotations remain the native
+extension registration mechanism and are not aliases for PHP attributes.
 
-The existing extension API, Maven coordinates (`org.develnext.jphp`,
-`0.9.3-SNAPSHOT`) and bytecode strategy remain stable. Java compilation stays
-at `--release 8` for non-GUI projects; JavaFX modules retain their justified
-newer target. Generated PHP classes still use the historical JVM class version
-until a separately designed migration proves a need to change it.
+Named arguments make parameter names observable. User functions, methods,
+constructors and explicitly described native wrappers use stable
+`ParameterEntity` names. A plain `CompileFunction` path that only exposes
+synthetic Java `argN` metadata rejects named arguments; those names are not
+silently promoted into public extension ABI.
 
-## Work groups
+Metadata is additive. Existing fixed dump fields remain readable and the
+`JMET` envelope accepts the earlier raw `JTYP` structural-type payload.
+Artifact coordinates remain `org.develnext.jphp:*:0.9.3-SNAPSHOT`, non-GUI
+Java artifacts retain their Java 8 target, and generated PHP classes retain
+the historical ASM class version.
 
-Future work is grouped by architecture rather than release chronology:
-
-1. lexical and syntax-only changes;
-2. expression model changes;
-3. structural type system;
-4. class and property semantics;
-5. function and call semantics;
-6. attributes and reflection;
-7. errors and exceptions;
-8. constants and constant expressions;
-9. standard library;
-10. optional extensions.
-
-Legacy dynamic-property behavior remains an explicit design gate and is not
-switched globally. Structural types coexist with legacy extension metadata via
-adapters; no language profile was needed for the implemented semantics.
+Legacy dynamic properties remain intentionally different for existing
+DevelNext projects. Enum and readonly object layouts are deferred rather than
+approximated as ordinary classes or UI-only modifiers.
