@@ -2700,20 +2700,25 @@ public class ExpressionStmtCompiler extends StmtCompiler {
         writeDynamicAccessInfo(dynamic, addLowerName);
     }
 
-    private void writeDynamicAccessReceiver(DynamicAccessExprToken dynamic) {
+    private boolean writeDynamicAccessReceiver(DynamicAccessExprToken dynamic) {
         if (stackEmpty(true))
             unexpectedToken(dynamic);
 
         StackItem o = stackPop();
+        boolean nullsafeContinuation = o.isNullsafeContinuation();
         writePush(o);
 
         if (stackPeek().isConstant() && !dynamic.isNullsafe())
             unexpectedToken(dynamic);
         writePopBoxing();
+        return nullsafeContinuation;
     }
 
     public NullsafeGuard writeDynamicAccessGuard(DynamicAccessExprToken dynamic) {
-        writeDynamicAccessReceiver(dynamic);
+        boolean nullsafeContinuation = writeDynamicAccessReceiver(dynamic);
+        if (!dynamic.isNullsafe() && !nullsafeContinuation) {
+            return null;
+        }
         writePushDup();
         writePushConstBoolean(dynamic.isNullsafe());
         writeSysStaticCall(
@@ -2739,10 +2744,14 @@ public class ExpressionStmtCompiler extends StmtCompiler {
     }
 
     public void finishDynamicAccessGuard(NullsafeGuard guard) {
+        if (guard == null) {
+            return;
+        }
         code.add(new JumpInsnNode(GOTO, guard.end));
         code.add(guard.shortCircuit);
         writeSysStaticCall(NullsafeMemory.class, "propagate", Memory.class, Memory.class);
         code.add(guard.end);
+        stackPeek().setNullsafeContinuation(true);
     }
 
     public static final class NullsafeGuard {

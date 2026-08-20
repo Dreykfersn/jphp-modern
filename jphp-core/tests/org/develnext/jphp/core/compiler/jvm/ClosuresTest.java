@@ -40,4 +40,10 @@ public class ClosuresTest extends JvmCompilerCase {
     public void testBugs() {
         check("closures/bug138.php");
     }
+
+    @Test
+    public void testNullsafeGuardStackMap() {
+        Memory memory = includeResource("closures/nullsafe_guard_stack_map.php");
+        Assert.assertEquals("success", memory.toString());
+    }
 }

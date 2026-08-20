@@ -109,6 +109,7 @@ public class StackItem {
 
     public final Memory memory;
     public final ValueExprToken token;
+    private boolean nullsafeContinuation;
 
     public StackItem(ValueExprToken token, Type type, boolean immutable) {
         this.type = type;
@@ -157,6 +158,14 @@ public class StackItem {
 
     public int getLevel() {
         return level;
+    }
+
+    public boolean isNullsafeContinuation() {
+        return nullsafeContinuation;
+    }
+
+    public void setNullsafeContinuation(boolean nullsafeContinuation) {
+        this.nullsafeContinuation = nullsafeContinuation;
     }
 
     public void setLevel(int level) {
