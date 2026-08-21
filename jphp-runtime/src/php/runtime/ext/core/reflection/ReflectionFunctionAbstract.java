@@ -66,9 +66,9 @@ abstract public class ReflectionFunctionAbstract extends Reflection {
     @Signature
     public Memory getDocComment(Environment env, Memory... args){
         if (getClosureEntity() != null)
-            return Memory.NULL;
+            return Memory.FALSE;
         if (getEntity().getDocComment() == null)
-            return Memory.NULL;
+            return Memory.FALSE;
 
         return new StringMemory(getEntity().getDocComment().toString());
     }

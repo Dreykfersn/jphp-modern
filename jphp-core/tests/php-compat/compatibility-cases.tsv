@@ -29,3 +29,4 @@ php81-never-exit	types/never_exit.php	8.1	COMPILER_RUNTIME
 php80-static-return-type	types/static_return_type.php	8.0	PARSER_AST_COMPILER_RUNTIME_REFLECTION
 php80-attribute-constant-expressions	attributes/constant_expressions.php	8.0	PARSER_AST_COMPILER_RUNTIME_REFLECTION_DUMP
 php74-typed-property-edges	properties/typed_property_edges.php	7.4	TYPE_SYSTEM_RUNTIME_REFLECTION
+php80-reflection-doc-comments	reflection/doc_comments.php	8.0	RUNTIME_REFLECTION

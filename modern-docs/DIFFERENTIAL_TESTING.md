@@ -19,8 +19,8 @@ each row in `jphp-core/tests/php-compat/compatibility-cases.tsv`, with a
 limited to line endings and the exact fixture path; semantic errors are not
 normalized away.
 
-The Phase 9.3 inventory contains 30 fixtures. The 19 Phase 9.2 fixtures remain
-unchanged. Eleven focused fixtures add:
+The Phase 9.3 inventory contains 31 fixtures. The 19 Phase 9.2 fixtures remain
+unchanged. Twelve focused fixtures add:
 
 - unit enums, typing, identity, construction/clone guards and serialization;
 - weak and strict backed-enum lookup and invalid-value behavior;
@@ -30,10 +30,12 @@ unchanged. Eleven focused fixtures add:
 - `never` throw, fall-through, reflection and process exit;
 - late-static return validation across inherited and overridden factories;
 - nested array/class-constant attribute arguments on class constants;
-- typed static, reflection, reference and unset property edges.
+- typed static, reflection, reference and unset property edges;
+- missing reflection doc comments returning `false` rather than `null`.
 
-The complete inventory passes 30/30 against the project-local PHP 8.5.9
-oracle. Known semantic differences remain in `known-differences.tsv` and the
+The complete inventory passes 31/31 against the project-local PHP 8.5.9
+oracle (44.351 seconds in the final Phase 9.3 run). Known semantic differences
+remain in `known-differences.tsv` and the
 compatibility matrix rather than being transformed into passing cases.
 
 Reference metadata and the archive checksum are recorded in

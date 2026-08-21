@@ -65,8 +65,10 @@ public class ReflectionClassConstant extends BaseObject {
     }
 
     @Signature
-    public String getDocComment() {
-        return entity.getDocComment() == null ? null : entity.getDocComment().toString();
+    public Memory getDocComment() {
+        return entity.getDocComment() == null
+                ? Memory.FALSE
+                : new StringMemory(entity.getDocComment().toString());
     }
 
     @Signature
