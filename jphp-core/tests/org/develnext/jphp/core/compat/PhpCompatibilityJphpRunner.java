@@ -7,6 +7,7 @@ import org.develnext.jphp.zend.ext.standard.StandardExtension;
 import php.runtime.common.LangMode;
 import php.runtime.env.CompileScope;
 import php.runtime.env.Context;
+import php.runtime.env.DieException;
 import php.runtime.env.Environment;
 import php.runtime.ext.CoreExtension;
 import php.runtime.ext.SPLExtension;
@@ -46,6 +47,8 @@ public final class PhpCompatibilityJphpRunner {
             environment.getModuleManager().addModule(context.getFileName(), module);
             module.include(environment, environment.getGlobals());
             environment.doFinal();
+        } catch (DieException exit) {
+            System.exit(exit.getExitCode());
         } catch (Throwable throwable) {
             throwable.printStackTrace(System.err);
             System.exit(255);
