@@ -18,6 +18,7 @@ public class ArgumentStmtToken extends StmtToken implements AttributeAware {
     private ExprStmtToken value;
     private boolean optional;
     private Modifier promotedModifier;
+    private boolean promotedReadOnly;
     private java.util.List<AttributeStmtToken> attributes = java.util.Collections.emptyList();
 
     public ArgumentStmtToken(TokenMeta meta) {
@@ -123,4 +124,8 @@ public class ArgumentStmtToken extends StmtToken implements AttributeAware {
     public void setPromotedModifier(Modifier promotedModifier) {
         this.promotedModifier = promotedModifier;
     }
+
+    public boolean isPromotedReadOnly() { return promotedReadOnly; }
+
+    public void setPromotedReadOnly(boolean promotedReadOnly) { this.promotedReadOnly = promotedReadOnly; }
 }

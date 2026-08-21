@@ -4,6 +4,7 @@ import org.develnext.jphp.core.compiler.jvm.statement.ExpressionStmtCompiler;
 import org.develnext.jphp.core.compiler.jvm.statement.expr.BaseExprCompiler;
 import org.develnext.jphp.core.tokenizer.token.expr.value.FulledNameToken;
 import org.develnext.jphp.core.tokenizer.token.expr.value.NewExprToken;
+import org.develnext.jphp.core.tokenizer.token.expr.value.ParentExprToken;
 import org.develnext.jphp.core.tokenizer.token.expr.value.SelfExprToken;
 import org.develnext.jphp.core.tokenizer.token.expr.value.StaticExprToken;
 import php.runtime.Memory;
@@ -37,6 +38,9 @@ public class NewValueCompiler extends BaseExprCompiler<NewExprToken> {
         } else {
             if (token.getName() instanceof StaticExprToken){
                 expr.writePushStatic();
+                expr.writePushDupLowerCase();
+            } else if (token.getName() instanceof ParentExprToken) {
+                expr.writePushParent(token.getName());
                 expr.writePushDupLowerCase();
             } else if (token.getName() instanceof SelfExprToken) {
                 expr.writePushEnv();

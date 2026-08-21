@@ -211,7 +211,8 @@ final public class InvokeHelper {
                         }
                     }
                 },
-                method.getReturnTypeChecker(), method.isReturnTypeNullable()
+                method.getReturnTypeChecker(), method.isReturnTypeNullable(),
+                env.getLateStaticClass() == null ? null : env.getLateStaticClass().getName()
         );
     }
 
@@ -230,11 +231,16 @@ final public class InvokeHelper {
 
     public static Memory checkReturnType(Environment env, TraceInfo trace, Memory result, Function<String> callName,
                                          TypeChecker typeChecker, boolean nullable) {
+        return checkReturnType(env, trace, result, callName, typeChecker, nullable, null);
+    }
+
+    public static Memory checkReturnType(Environment env, TraceInfo trace, Memory result, Function<String> callName,
+                                         TypeChecker typeChecker, boolean nullable, String staticClassName) {
         if (typeChecker == null) {
             return result;
         }
 
-        if (!typeChecker.check(env, result, nullable, null)) {
+        if (!typeChecker.check(env, result, nullable, staticClassName)) {
             ModuleEntity module = env.getModuleManager().findModule(trace);
 
             Memory newReturn = typeChecker.apply(

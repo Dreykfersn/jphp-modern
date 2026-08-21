@@ -24,6 +24,8 @@ import php.runtime.ext.core.reflection.*;
 import php.runtime.ext.support.Extension;
 import php.runtime.ext.support.compile.CompileConstant;
 import php.runtime.lang.Closure;
+import php.runtime.lang.UnitEnum;
+import php.runtime.lang.BackedEnum;
 import php.runtime.loader.sourcemap.SourceMap;
 
 import java.io.IOException;
@@ -115,11 +117,12 @@ public class CoreExtension extends Extension implements ProgramShutdownHandler {
                 ReflectionType.class, ReflectionNamedType.class, ReflectionUnionType.class,
                 ReflectionIntersectionType.class, ReflectionFunctionAbstract.class, ReflectionFunction.class,
                 ReflectionParameter.class, ReflectionProperty.class, ReflectionMethod.class, ReflectionClass.class,
+                ReflectionEnum.class, ReflectionEnumUnitCase.class, ReflectionEnumBackedCase.class,
                 ReflectionAttribute.class,
                 ReflectionObject.class, ReflectionClassConstant.class
         );
 
-        registerClass(scope, AttributeClass.class);
+        registerClass(scope, AttributeClass.class, UnitEnum.class, BackedEnum.class);
 
         registerClass(scope, WrapJavaExceptions.NotImplementedException.class);
 

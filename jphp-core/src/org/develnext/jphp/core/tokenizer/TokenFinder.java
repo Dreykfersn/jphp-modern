@@ -141,6 +141,7 @@ public class TokenFinder {
         put("exit", DieExprToken.class);
 
         put("class", ClassStmtToken.class);
+        put("enum", EnumStmtToken.class);
         put("interface", InterfaceStmtToken.class);
         put("trait", TraitStmtToken.class);
         put("function", FunctionStmtToken.class);
@@ -150,6 +151,7 @@ public class TokenFinder {
         //put("uses", UsesStmtToken.class);
         put("abstract", AbstractStmtToken.class);
         put("final", FinalStmtToken.class);
+        put("readonly", ReadonlyStmtToken.class);
         put("private", PrivateStmtToken.class);
         put("protected", ProtectedStmtToken.class);
         put("public", PublicStmtToken.class);

@@ -81,7 +81,7 @@ abstract public class TypeChecker {
 
         @Override
         public boolean isBuiltin() {
-            return type != HintType.SELF;
+            return type != HintType.SELF && type != HintType.STATIC;
         }
 
         @Override
@@ -99,6 +99,16 @@ abstract public class TypeChecker {
                     default:
                         return null;
                 }
+            }
+
+            switch (value.getRealType()) {
+                case BOOL:
+                case INT:
+                case DOUBLE:
+                case STRING:
+                    break;
+                default:
+                    return null;
             }
 
             switch (type) {
@@ -160,6 +170,17 @@ abstract public class TypeChecker {
                     }
 
                     return true;
+                case STATIC:
+                    if (!value.isObject()) {
+                        return false;
+                    }
+                    if (staticClassName == null && env.getLateStaticClass() != null) {
+                        staticClassName = env.getLateStaticClass().getName();
+                    }
+                    return staticClassName != null && value.toValue(ObjectMemory.class)
+                            .getReflection().isInstanceOf(staticClassName);
+                case NEVER:
+                    return false;
                 case NULL:
                     return value.isNull();
                 default:

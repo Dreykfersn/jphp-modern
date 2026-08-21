@@ -9,6 +9,7 @@ import php.runtime.loader.dump.io.DumpInputStream;
 import php.runtime.loader.dump.io.DumpOutputStream;
 import php.runtime.reflection.ConstantEntity;
 import php.runtime.reflection.DocumentComment;
+import php.runtime.reflection.support.EntityMetadataCodec;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -43,7 +44,9 @@ public class ConstantDumper extends Dumper<ConstantEntity> {
         dump.writeTrace(debugInformation ? null : entity.getTrace());
         dump.writeMemory(entity.getValue());
 
-        dump.writeRawData(null);
+        dump.writeRawData(EntityMetadataCodec.encodeConstant(
+                entity.getAttributes(), entity.isEnumCase(), entity.getEnumBackingValue()
+        ));
     }
 
     @Override
@@ -67,7 +70,10 @@ public class ConstantDumper extends Dumper<ConstantEntity> {
             entity.setDocComment(new DocumentComment(docComment));
         }
 
-        dump.readRawData();
+        EntityMetadataCodec.Decoded metadata = EntityMetadataCodec.decode(dump.readRawData());
+        entity.setAttributes(metadata.getAttributes());
+        entity.setEnumCase(metadata.isEnumCase());
+        entity.setEnumBackingValue(metadata.getEnumBackingValue());
         return entity;
     }
 }

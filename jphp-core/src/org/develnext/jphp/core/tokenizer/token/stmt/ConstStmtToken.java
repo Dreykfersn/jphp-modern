@@ -9,13 +9,14 @@ import php.runtime.common.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 
-public class ConstStmtToken extends StmtToken {
+public class ConstStmtToken extends StmtToken implements AttributeAware {
     private ClassStmtToken clazz;
     private NamespaceStmtToken namespace;
     private CommentToken docComment;
     protected Modifier modifier = Modifier.PUBLIC;
 
     public final List<Item> items;
+    private List<AttributeStmtToken> attributes = java.util.Collections.emptyList();
 
     public ConstStmtToken(TokenMeta meta) {
         super(meta, TokenType.T_CONST);
@@ -61,6 +62,15 @@ public class ConstStmtToken extends StmtToken {
 
     public void setModifier(Modifier modifier) {
         this.modifier = modifier;
+    }
+
+    @Override
+    public List<AttributeStmtToken> getAttributes() { return attributes; }
+
+    @Override
+    public void setAttributes(List<AttributeStmtToken> attributes) {
+        this.attributes = attributes == null ? java.util.Collections.<AttributeStmtToken>emptyList()
+                : new ArrayList<AttributeStmtToken>(attributes);
     }
 
     public class Item {

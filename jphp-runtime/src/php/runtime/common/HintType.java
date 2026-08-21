@@ -7,7 +7,7 @@ import java.util.Map;
 
 public enum HintType {
     ANY, STRING, INT, DOUBLE, NUMBER, BOOLEAN, ARRAY, OBJECT, CALLABLE, VARARG, TRAVERSABLE, ITERABLE, VOID, SELF, NULL,
-    MIXED;
+    MIXED, NEVER, STATIC;
 
     public String toString(){
         switch (this){
@@ -25,6 +25,8 @@ public enum HintType {
             case SELF: return "self";
             case NULL: return "null";
             case MIXED: return "mixed";
+            case NEVER: return "never";
+            case STATIC: return "static";
             default:
                 return "";
         }

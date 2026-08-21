@@ -24,6 +24,11 @@ public class ProxyReferenceMemory extends ReferenceMemory {
     }
 
     @Override
+    public Memory assign(Memory value) {
+        return setValue(value);
+    }
+
+    @Override
     public Memory getValue() {
         return handler.get();
     }

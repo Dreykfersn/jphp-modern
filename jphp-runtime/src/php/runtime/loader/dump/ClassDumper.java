@@ -120,7 +120,9 @@ public class ClassDumper extends Dumper<ClassEntity> {
         }
 
         // addition raw data
-        printer.writeRawData(EntityMetadataCodec.encode(null, false, entity.getAttributes()));
+        printer.writeRawData(EntityMetadataCodec.encodeClass(
+                entity.getAttributes(), entity.isReadOnly(), entity.getEnumBackingType()
+        ));
     }
 
     @Override
@@ -241,6 +243,8 @@ public class ClassDumper extends Dumper<ClassEntity> {
         entity.setData(data.readRawData(Integer.MAX_VALUE));
         EntityMetadataCodec.Decoded metadata = EntityMetadataCodec.decode(data.readRawData());
         entity.setAttributes(metadata.getAttributes());
+        entity.setReadOnly(metadata.isReadOnlyClass());
+        entity.setEnumBackingType(metadata.getEnumBackingType());
 
         entity.doneDeclare();
         return entity;

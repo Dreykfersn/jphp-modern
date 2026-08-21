@@ -121,6 +121,15 @@ public class Serializer {
         if (used.add(memory.getPointer())){
             IObject object = memory.value;
             ClassEntity reflection = object.getReflection();
+            if (reflection.isEnum()) {
+                String enumCase = reflection.getName() + ":" + object.getProperties().valueOfIndex("name").toString();
+                printer.append("E:")
+                        .append(enumCase.length())
+                        .append(":\"")
+                        .append(enumCase)
+                        .append("\";");
+                return;
+            }
             if (object instanceof Serializable){
                 Memory result;
                 env.pushCall(trace, object, "serialize");

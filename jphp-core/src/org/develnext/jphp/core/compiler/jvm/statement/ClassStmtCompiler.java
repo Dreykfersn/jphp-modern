@@ -15,6 +15,7 @@ import org.develnext.jphp.core.tokenizer.token.expr.value.StaticAccessExprToken;
 import org.develnext.jphp.core.tokenizer.token.stmt.ClassStmtToken;
 import org.develnext.jphp.core.tokenizer.token.stmt.ClassVarStmtToken;
 import org.develnext.jphp.core.tokenizer.token.stmt.ConstStmtToken;
+import org.develnext.jphp.core.tokenizer.token.stmt.EnumCaseStmtToken;
 import org.develnext.jphp.core.tokenizer.token.stmt.MethodStmtToken;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
@@ -28,10 +29,15 @@ import php.runtime.env.TraceInfo;
 import php.runtime.exceptions.CriticalException;
 import php.runtime.exceptions.FatalException;
 import php.runtime.exceptions.support.ErrorType;
+import php.runtime.invoke.EnumSupport;
 import php.runtime.invoke.cache.*;
 import php.runtime.lang.BaseObject;
+import php.runtime.lang.UnitEnum;
+import php.runtime.lang.BackedEnum;
+import php.runtime.common.HintType;
 import php.runtime.reflection.*;
 import php.runtime.reflection.support.TypeChecker;
+import php.runtime.reflection.support.TypeDescriptor;
 import php.runtime.reflection.helper.GeneratorEntity;
 
 import java.io.IOException;
@@ -373,12 +379,13 @@ public class ClassStmtCompiler extends StmtCompiler<ClassEntity> {
                 prop.setTrace(property.toTraceInfo(compiler.getContext()));
                 prop.setTypeDescriptor(property.getTypeDescriptor());
                 prop.setPromoted(property.isPromoted());
+                prop.setReadOnly(property.isReadOnly());
                 prop.setAttributes(AttributeCompiler.compile(compiler, property.getAttributes()));
 
                 if (value != null && property.getTypeDescriptor() != null) {
                     TypeChecker checker = TypeChecker.of(property.getTypeDescriptor());
                     if (!checker.check(compiler.getEnvironment(), value, false, null)) {
-                        Memory coerced = checker.apply(compiler.getEnvironment(), value, false, false);
+                        Memory coerced = checker.apply(compiler.getEnvironment(), value, false, true);
                         if (coerced == null || !checker.check(compiler.getEnvironment(), coerced, false, null)) {
                             compiler.getEnvironment().error(
                                     property.toTraceInfo(compiler.getContext()),
@@ -433,6 +440,7 @@ public class ClassStmtCompiler extends StmtCompiler<ClassEntity> {
             constantEntity.setTrace(el.name.toTraceInfo(compiler.getContext()));
             constantEntity.setDocComment(documentComment);
             constantEntity.setModifier(constant.getModifier());
+            constantEntity.setAttributes(AttributeCompiler.compile(compiler, constant.getAttributes()));
 
             if (value != null && !value.isArray()) {
                 ConstantEntity c = entity.findConstant(el.getFulledName());
@@ -458,6 +466,163 @@ public class ClassStmtCompiler extends StmtCompiler<ClassEntity> {
                 }
             }
         }
+    }
+
+    protected void writeEnumProperties() {
+        if (!entity.isEnum()) return;
+
+        PropertyEntity name = new PropertyEntity(compiler.getContext());
+        name.setName("name");
+        name.setModifier(php.runtime.common.Modifier.PUBLIC);
+        name.setStatic(false);
+        name.setDefault(false);
+        name.setDefaultValue(null);
+        name.setTypeDescriptor(php.runtime.reflection.support.TypeDescriptor.builtin(HintType.STRING));
+        name.setReadOnly(true);
+        name.setTrace(entity.getTrace());
+        entity.addProperty(name).check(compiler.getEnvironment());
+
+        if (entity.isBackedEnum()) {
+            PropertyEntity value = new PropertyEntity(compiler.getContext());
+            value.setName("value");
+            value.setModifier(php.runtime.common.Modifier.PUBLIC);
+            value.setStatic(false);
+            value.setDefault(false);
+            value.setDefaultValue(null);
+            value.setTypeDescriptor(php.runtime.reflection.support.TypeDescriptor.builtin(entity.getEnumBackingType()));
+            value.setReadOnly(true);
+            value.setTrace(entity.getTrace());
+            entity.addProperty(value).check(compiler.getEnvironment());
+        }
+    }
+
+    protected void writeEnumCases() {
+        if (!entity.isEnum()) return;
+
+        Set<String> names = new HashSet<String>();
+        Set<String> backedValues = new HashSet<String>();
+        MethodStmtCompiler methodCompiler = new MethodStmtCompiler(this, (MethodStmtToken) null);
+        ExpressionStmtCompiler expressions = new ExpressionStmtCompiler(methodCompiler, null);
+
+        for (EnumCaseStmtToken enumCase : statement.getEnumCases()) {
+            String caseName = enumCase.getName().getName();
+            if (!names.add(caseName)) {
+                compiler.getEnvironment().error(enumCase.toTraceInfo(compiler.getContext()), ErrorType.E_COMPILE_ERROR,
+                        "Cannot redefine enum case %s::%s", entity.getName(), caseName);
+            }
+
+            Memory backingValue = null;
+            if (entity.isBackedEnum()) {
+                if (enumCase.getValue() == null) {
+                    compiler.getEnvironment().error(enumCase.toTraceInfo(compiler.getContext()), ErrorType.E_COMPILE_ERROR,
+                            "Case %s of backed enum %s must have a value", caseName, entity.getName());
+                }
+                backingValue = expressions.writeExpression(enumCase.getValue(), true, true, false);
+                if (backingValue == null
+                        || (entity.getEnumBackingType() == HintType.INT
+                            ? backingValue.getRealType() != Memory.Type.INT
+                            : backingValue.getRealType() != Memory.Type.STRING)) {
+                    compiler.getEnvironment().error(enumCase.toTraceInfo(compiler.getContext()), ErrorType.E_COMPILE_ERROR,
+                            "Enum case type does not match %s backing type", entity.getEnumBackingType().toString());
+                }
+                String key = backingValue.getRealType().name() + ":" + backingValue.toString();
+                if (!backedValues.add(key)) {
+                    compiler.getEnvironment().error(enumCase.toTraceInfo(compiler.getContext()), ErrorType.E_COMPILE_ERROR,
+                            "Duplicate value in enum %s for cases", entity.getName());
+                }
+            } else if (enumCase.getValue() != null) {
+                compiler.getEnvironment().error(enumCase.toTraceInfo(compiler.getContext()), ErrorType.E_COMPILE_ERROR,
+                        "Case %s of non-backed enum %s must not have a value", caseName, entity.getName());
+            }
+
+            ConstantEntity constant = new ConstantEntity(caseName, null, true);
+            constant.setTrace(enumCase.toTraceInfo(compiler.getContext()));
+            constant.setModifier(php.runtime.common.Modifier.PUBLIC);
+            constant.setEnumCase(true);
+            constant.setEnumBackingValue(backingValue);
+            constant.setAttributes(AttributeCompiler.compile(compiler, enumCase.getAttributes()));
+            entity.addConstant(constant).check(compiler.getEnvironment());
+        }
+    }
+
+    protected void writeEnumInterfaces() {
+        if (!entity.isEnum()) return;
+
+        ClassEntity unit = compiler.getEnvironment().fetchClass("UnitEnum", true);
+        ClassEntity backed = entity.isBackedEnum()
+                ? compiler.getEnvironment().fetchClass("BackedEnum", true) : null;
+        if (unit == null || (entity.isBackedEnum() && backed == null)) {
+            compiler.getEnvironment().error(entity.getTrace(), ErrorType.E_CORE_ERROR,
+                    "Enum runtime interfaces are not registered");
+        }
+
+        entity.addInterface(unit).check(compiler.getEnvironment());
+        if (backed != null) entity.addInterface(backed).check(compiler.getEnvironment());
+        node.interfaces.add(Type.getInternalName(entity.isBackedEnum() ? BackedEnum.class : UnitEnum.class));
+    }
+
+    protected void writeEnumMethods() {
+        if (!entity.isEnum()) return;
+
+        writeEnumMethod("cases", new ParameterEntity[0], TypeDescriptor.builtin(HintType.ARRAY), false, false);
+        if (entity.isBackedEnum()) {
+            TypeDescriptor valueType = TypeDescriptor.union(Arrays.asList(
+                    TypeDescriptor.builtin(HintType.STRING),
+                    TypeDescriptor.builtin(HintType.INT)
+            ));
+            ParameterEntity value = new ParameterEntity(compiler.getContext());
+            value.setName("value");
+            value.setTrace(entity.getTrace());
+            value.setTypeDescriptor(valueType);
+
+            writeEnumMethod("from", new ParameterEntity[]{value},
+                    TypeDescriptor.builtin(HintType.STATIC), true, false);
+
+            ParameterEntity nullableValue = new ParameterEntity(compiler.getContext());
+            nullableValue.setName("value");
+            nullableValue.setTrace(entity.getTrace());
+            nullableValue.setTypeDescriptor(valueType);
+            writeEnumMethod("tryFrom", new ParameterEntity[]{nullableValue},
+                    TypeDescriptor.nullable(TypeDescriptor.builtin(HintType.STATIC)), true, true);
+        }
+    }
+
+    protected void writeEnumMethod(String name, ParameterEntity[] parameters, TypeDescriptor returnType,
+                                   boolean backedLookup, boolean tryFrom) {
+        MethodEntity method = new MethodEntity(compiler.getContext());
+        method.setClazz(entity);
+        method.setName(name);
+        method.setInternalName(name + "$" + entity.nextMethodIndex());
+        method.setTrace(entity.getTrace());
+        method.setModifier(php.runtime.common.Modifier.PUBLIC);
+        method.setStatic(true);
+        method.setFinal(true);
+        method.setEmpty(false);
+        method.setParameters(parameters);
+        method.setReturnTypeDescriptor(returnType);
+        entity.addMethod(method, null).check(compiler.getEnvironment());
+
+        MethodNode enumMethod = new MethodNodeImpl();
+        enumMethod.access = ACC_PUBLIC + ACC_STATIC + ACC_FINAL;
+        enumMethod.name = method.getInternalName();
+        enumMethod.desc = Type.getMethodDescriptor(
+                Type.getType(Memory.class), Type.getType(Environment.class), Type.getType(Memory[].class)
+        );
+        enumMethod.instructions.add(new VarInsnNode(ALOAD, 0));
+        enumMethod.instructions.add(new LdcInsnNode(entity.getName()));
+        enumMethod.instructions.add(new VarInsnNode(ALOAD, 1));
+        if (backedLookup) {
+            enumMethod.instructions.add(new InsnNode(tryFrom ? ICONST_1 : ICONST_0));
+            enumMethod.instructions.add(new MethodInsnNode(INVOKESTATIC, Type.getInternalName(EnumSupport.class),
+                    "from", Type.getMethodDescriptor(Type.getType(Memory.class), Type.getType(Environment.class),
+                    Type.getType(String.class), Type.getType(Memory[].class), Type.BOOLEAN_TYPE), false));
+        } else {
+            enumMethod.instructions.add(new MethodInsnNode(INVOKESTATIC, Type.getInternalName(EnumSupport.class),
+                    "cases", Type.getMethodDescriptor(Type.getType(Memory.class), Type.getType(Environment.class),
+                    Type.getType(String.class), Type.getType(Memory[].class)), false));
+        }
+        enumMethod.instructions.add(new InsnNode(ARETURN));
+        node.methods.add(enumMethod);
     }
 
     @SuppressWarnings("unchecked")
@@ -825,6 +990,11 @@ public class ClassStmtCompiler extends StmtCompiler<ClassEntity> {
                             Messages.ERR_INTERFACE_NOT_FOUND.fetch(name.toName())
                     );
                 } else {
+                    if ("unitenum".equals(implement.getLowerName())
+                            || "backedenum".equals(implement.getLowerName())) {
+                        env.error(name.toTraceInfo(compiler.getContext()), ErrorType.E_COMPILE_ERROR,
+                                "%s may only be implemented by an enum", implement.getName());
+                    }
                     if (implement.getType() != ClassEntity.Type.INTERFACE) {
                         env.error(
                                 name.toTraceInfo(compiler.getContext()),
@@ -969,6 +1139,16 @@ public class ClassStmtCompiler extends StmtCompiler<ClassEntity> {
 
     protected void writeTraitProperties(ClassEntity trait, Collection<PropertyEntity> props) {
         for (PropertyEntity el : props) {
+            if (entity.isEnum()) {
+                compiler.getEnvironment().error(entity.getTrace(), ErrorType.E_COMPILE_ERROR,
+                        "Enum %s cannot include properties from trait %s",
+                        entity.getName(), trait.getName());
+            }
+            if (entity.isReadOnly() && !el.isReadOnly()) {
+                compiler.getEnvironment().error(entity.getTrace(), ErrorType.E_COMPILE_ERROR,
+                        "Readonly class %s cannot use trait %s with a non-readonly property $%s",
+                        entity.getName(), trait.getName(), el.getName());
+            }
             PropertyEntity origin = entity.properties.get(el.getLowerName());
 
             if (origin != null) {
@@ -984,6 +1164,10 @@ public class ClassStmtCompiler extends StmtCompiler<ClassEntity> {
                         ownerName = origin.getTrait().getName();
 
                     boolean isFatal = origin.getModifier() != el.getModifier();
+                    if (!Objects.equals(origin.getTypeDescriptor(), el.getTypeDescriptor())
+                            || origin.isReadOnly() != el.isReadOnly()) {
+                        isFatal = true;
+                    }
                     if (origin.getDefaultValue() != null && el.getDefaultValue() == null)
                         isFatal = true;
                     else if (origin.getDefaultValue() == null && el.getDefaultValue() != null)
@@ -1102,6 +1286,8 @@ public class ClassStmtCompiler extends StmtCompiler<ClassEntity> {
 
         entity.setFinal(statement.isFinal());
         entity.setAbstract(statement.isAbstract());
+        entity.setReadOnly(statement.isReadOnly());
+        entity.setEnumBackingType(statement.getEnumBackingType());
         entity.setName(statement.getFulledName());
 
         if (statement.getDocComment() != null) {
@@ -1125,6 +1311,15 @@ public class ClassStmtCompiler extends StmtCompiler<ClassEntity> {
                         statement.getExtend().toTraceInfo(compiler.getContext()),
                         Messages.ERR_CLASS_NOT_FOUND.fetch(statement.getExtend().getName().toName())
                 );
+
+            if (parent != null && entity.isReadOnly() != parent.isReadOnly()) {
+                compiler.getEnvironment().error(statement.getExtend().toTraceInfo(compiler.getContext()),
+                        ErrorType.E_COMPILE_ERROR,
+                        entity.isReadOnly()
+                                ? "Readonly class %s cannot extend non-readonly class %s"
+                                : "Non-readonly class %s cannot extend readonly class %s",
+                        entity.getName(), parent.getName());
+            }
 
             ClassEntity.ExtendsResult result = entity.setParent(parent, false);
 
@@ -1175,7 +1370,12 @@ public class ClassStmtCompiler extends StmtCompiler<ClassEntity> {
             writeSystemInfo();
             writeConstructor();
             writeDefaultConstructors();
+            writeEnumProperties();
         }
+
+        writeEnumCases();
+        writeEnumInterfaces();
+        writeEnumMethods();
 
         // constants
         if (statement.getConstants() != null)

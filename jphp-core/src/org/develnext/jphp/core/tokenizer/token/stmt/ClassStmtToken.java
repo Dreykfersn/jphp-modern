@@ -5,6 +5,7 @@ import org.develnext.jphp.core.tokenizer.TokenType;
 import org.develnext.jphp.core.tokenizer.token.CommentToken;
 import org.develnext.jphp.core.tokenizer.token.expr.value.NameToken;
 import php.runtime.common.Modifier;
+import php.runtime.common.HintType;
 import php.runtime.reflection.ClassEntity;
 
 import java.util.*;
@@ -13,6 +14,8 @@ public class ClassStmtToken extends StmtToken implements AttributeAware {
     private Modifier modifier;
     private boolean isFinal;
     private boolean isAbstract;
+    private boolean readOnly;
+    private HintType enumBackingType;
 
     private NamespaceStmtToken namespace;
     private NameToken name;
@@ -24,6 +27,7 @@ public class ClassStmtToken extends StmtToken implements AttributeAware {
     private List<ConstStmtToken> constants;
     private List<ClassVarStmtToken> properties;
     private List<MethodStmtToken> methods;
+    private List<EnumCaseStmtToken> enumCases;
     private List<NameToken> uses;
 
     private Map<String, List<Alias>> aliases;
@@ -37,6 +41,7 @@ public class ClassStmtToken extends StmtToken implements AttributeAware {
         properties = new ArrayList<ClassVarStmtToken>();
         constants = new ArrayList<ConstStmtToken>();
         methods = new ArrayList<MethodStmtToken>();
+        enumCases = new ArrayList<EnumCaseStmtToken>();
         uses = new ArrayList<NameToken>();
     }
 
@@ -62,6 +67,20 @@ public class ClassStmtToken extends StmtToken implements AttributeAware {
     }
 
     public boolean isTrait() { return classType == ClassEntity.Type.TRAIT; }
+
+    public boolean isEnum() { return classType == ClassEntity.Type.ENUM; }
+
+    public boolean isReadOnly() { return readOnly; }
+
+    public void setReadOnly(boolean readOnly) { this.readOnly = readOnly; }
+
+    public HintType getEnumBackingType() { return enumBackingType; }
+
+    public void setEnumBackingType(HintType enumBackingType) { this.enumBackingType = enumBackingType; }
+
+    public List<EnumCaseStmtToken> getEnumCases() { return enumCases; }
+
+    public void setEnumCases(List<EnumCaseStmtToken> enumCases) { this.enumCases = enumCases; }
 
     public ClassEntity.Type getClassType() {
         return classType;

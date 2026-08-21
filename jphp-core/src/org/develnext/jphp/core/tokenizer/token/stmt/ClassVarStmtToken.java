@@ -17,6 +17,7 @@ public class ClassVarStmtToken extends StmtToken implements AttributeAware {
     private ClassStmtToken clazz;
     private TypeDescriptor typeDescriptor;
     private boolean promoted;
+    private boolean readOnly;
     private java.util.List<AttributeStmtToken> attributes = java.util.Collections.emptyList();
 
     public ClassVarStmtToken(TokenMeta meta) {
@@ -86,6 +87,10 @@ public class ClassVarStmtToken extends StmtToken implements AttributeAware {
     public void setPromoted(boolean promoted) {
         this.promoted = promoted;
     }
+
+    public boolean isReadOnly() { return readOnly; }
+
+    public void setReadOnly(boolean readOnly) { this.readOnly = readOnly; }
 
     @Override
     public java.util.List<AttributeStmtToken> getAttributes() { return attributes; }

@@ -4,6 +4,7 @@ import org.develnext.jphp.core.syntax.SyntaxAnalyzer;
 import org.develnext.jphp.core.syntax.generators.manually.SimpleExprGenerator;
 import org.develnext.jphp.core.tokenizer.TokenType;
 import org.develnext.jphp.core.tokenizer.token.CommentToken;
+import org.develnext.jphp.core.tokenizer.token.ColonToken;
 import org.develnext.jphp.core.tokenizer.token.SemicolonToken;
 import org.develnext.jphp.core.tokenizer.token.Token;
 import org.develnext.jphp.core.tokenizer.token.expr.BraceExprToken;
@@ -34,6 +35,7 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
         StaticExprToken.class,
         FinalStmtToken.class,
         AbstractStmtToken.class,
+        ReadonlyStmtToken.class,
         VarStmtToken.class,
         ConstStmtToken.class
     };
@@ -160,6 +162,7 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
 
         Modifier modifier = Modifier.PUBLIC;
         boolean isStatic = false;
+        boolean readOnly = clazz.isReadOnly();
         for(Token token : modifiers){
             if (token instanceof PrivateStmtToken)
                 modifier = Modifier.PRIVATE;
@@ -167,6 +170,21 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
                 modifier = Modifier.PROTECTED;
             else if (token instanceof StaticExprToken)
                 isStatic = true;
+            else if (token instanceof ReadonlyStmtToken)
+                readOnly = true;
+        }
+
+        if (readOnly && typeDescriptor == null) {
+            analyzer.getEnvironment().error(
+                    current.toTraceInfo(analyzer.getContext()), ErrorType.E_COMPILE_ERROR,
+                    "Readonly property %s::$%s must have type", clazz.getFulledName(), current.getName()
+            );
+        }
+        if (readOnly && isStatic) {
+            analyzer.getEnvironment().error(
+                    current.toTraceInfo(analyzer.getContext()), ErrorType.E_COMPILE_ERROR,
+                    "Static property %s::$%s cannot be readonly", clazz.getFulledName(), current.getName()
+            );
         }
 
         do {
@@ -218,6 +236,14 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
             classVar.setVariable(variable);
             classVar.setClazz(clazz);
             classVar.setTypeDescriptor(typeDescriptor);
+            classVar.setReadOnly(readOnly);
+
+            if (readOnly && classVar.getValue() != null) {
+                analyzer.getEnvironment().error(
+                        variable.toTraceInfo(analyzer.getContext()), ErrorType.E_COMPILE_ERROR,
+                        "Readonly property %s::$%s cannot have default value", clazz.getFulledName(), variable.getName()
+                );
+            }
 
             result.add(classVar);
             i++;
@@ -281,7 +307,11 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
             property.setStatic(false);
             property.setValue(null);
             property.setPromoted(true);
+            property.setReadOnly(clazz.isReadOnly() || argument.isPromotedReadOnly());
             property.setAttributes(argument.getAttributes());
+            if (property.isReadOnly() && property.getTypeDescriptor() == null) {
+                unexpectedToken(argument, "typed readonly promoted property");
+            }
             properties.add(property);
         }
     }
@@ -434,6 +464,7 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
                 List<ConstStmtToken> constants = new ArrayList<ConstStmtToken>();
                 List<MethodStmtToken> methods = new ArrayList<MethodStmtToken>();
                 List<ClassVarStmtToken> properties = new ArrayList<ClassVarStmtToken>();
+                List<EnumCaseStmtToken> enumCases = new ArrayList<EnumCaseStmtToken>();
 
                 List<Token> modifiers = new ArrayList<Token>();
                 List<AttributeStmtToken> pendingAttributes = new ArrayList<AttributeStmtToken>();
@@ -448,11 +479,34 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
 
                     if (current instanceof AttributeStmtToken) {
                         pendingAttributes.add(analyzer.generator(AttributeGenerator.class).getToken(current, iterator));
-                    } else if (current instanceof ConstStmtToken) {
-                        if (!pendingAttributes.isEmpty()) {
-                            unexpectedToken(pendingAttributes.get(pendingAttributes.size() - 1), "property or method attribute");
+                    } else if (current instanceof CaseStmtToken) {
+                        if (!result.isEnum()) {
+                            unexpectedToken(current);
+                        }
+                        if (!modifiers.isEmpty()) {
+                            unexpectedToken(modifiers.get(0));
                         }
 
+                        Token caseName = nextTokenSensitive(iterator);
+                        if (!(caseName instanceof NameToken)) {
+                            unexpectedToken(caseName, "enum case name");
+                        }
+                        EnumCaseStmtToken enumCase = new EnumCaseStmtToken(current.getMeta());
+                        enumCase.setName((NameToken) caseName);
+                        enumCase.setAttributes(pendingAttributes);
+                        pendingAttributes.clear();
+
+                        Token afterName = nextToken(iterator);
+                        if (afterName instanceof AssignExprToken) {
+                            ExprStmtToken value = analyzer.generator(SimpleExprGenerator.class)
+                                    .getToken(nextToken(iterator), iterator, Separator.SEMICOLON, null);
+                            if (value == null) unexpectedToken(iterator.previous(), "enum case value");
+                            enumCase.setValue(value);
+                        } else if (!(afterName instanceof SemicolonToken)) {
+                            unexpectedToken(afterName, "; or =");
+                        }
+                        enumCases.add(enumCase);
+                    } else if (current instanceof ConstStmtToken) {
                         if (result.isTrait()) {
                             unexpectedToken(current);
                         }
@@ -461,6 +515,8 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
                         one.setClazz(result);
                         one.setDocComment(lastComment);
                         one.setModifier(Modifier.PUBLIC);
+                        one.setAttributes(pendingAttributes);
+                        pendingAttributes.clear();
 
                         for (Token modifier : modifiers) {
                             if (modifier instanceof PrivateStmtToken) {
@@ -485,6 +541,9 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
                         }
                         modifiers.add(current);
                     } else if (current instanceof VariableExprToken) {
+                        if (result.isEnum()) {
+                            unexpectedToken(current, "enum case or method");
+                        }
                         if (result.isInterface()) {
                             analyzer.getEnvironment().error(
                                     result.toTraceInfo(analyzer.getContext()),
@@ -494,7 +553,7 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
                         }
 
                         for(Token modifier : modifiers){
-                            if (isTokenClass(modifier, FinalStmtToken.class, AbstractStmtToken.class)) {
+                            if (isTokenClass(modifier, FinalStmtToken.class, AbstractStmtToken.class, ConstStmtToken.class)) {
                                 unexpectedToken(modifier);
                             }
                         }
@@ -516,6 +575,9 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
                         pendingAttributes.clear();
                         modifiers.clear();
                     } else if (isPropertyTypeStart(current)) {
+                        if (result.isEnum()) {
+                            unexpectedToken(current, "enum case or method");
+                        }
                         TypeHintGenerator.Result type = analyzer.generator(TypeHintGenerator.class)
                                 .parse(current, iterator, TypeHintGenerator.Usage.PROPERTY);
                         if (!(type.getNext() instanceof VariableExprToken)) {
@@ -546,6 +608,17 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
                         }
 
                         MethodStmtToken method = new MethodStmtToken(function);
+                        if (result.isEnum()) {
+                            String enumMethod = method.getName().getName();
+                            if ("__construct".equalsIgnoreCase(enumMethod)
+                                    || "__clone".equalsIgnoreCase(enumMethod)
+                                    || "cases".equalsIgnoreCase(enumMethod)
+                                    || (result.getEnumBackingType() != null
+                                        && ("from".equalsIgnoreCase(enumMethod)
+                                            || "tryFrom".equalsIgnoreCase(enumMethod)))) {
+                                unexpectedToken(method, "enum method");
+                            }
+                        }
                         method.setAttributes(pendingAttributes);
                         pendingAttributes.clear();
                         method.setClazz(result);
@@ -615,6 +688,7 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
 
                 result.setMethods(methods);
                 result.setProperties(properties);
+                result.setEnumCases(enumCases);
                 analyzer.setClazz(null);
                 return;
             }
@@ -627,7 +701,14 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
     protected ClassStmtToken processDefine(Token current, ListIterator<Token> iterator){
         ClassStmtToken result = null;
 
-        if (isTokenClass(current, FinalStmtToken.class, AbstractStmtToken.class)){
+        if (current instanceof ReadonlyStmtToken) {
+            Token next = nextToken(iterator);
+            if (!(next instanceof ClassStmtToken) || next instanceof EnumStmtToken) {
+                unexpectedToken(next, "class");
+            }
+            result = (ClassStmtToken) next;
+            result.setReadOnly(true);
+        } else if (isTokenClass(current, FinalStmtToken.class, AbstractStmtToken.class)){
             Token next = nextToken(iterator);
             if (next instanceof ClassStmtToken){
                 result = (ClassStmtToken)next;
@@ -658,7 +739,7 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
 
         if (result != null) {
             iterator.previous();
-            if (result.isFinal() || result.isAbstract())
+            if ((result.isFinal() || result.isAbstract()) && !result.isEnum())
                 iterator.previous();
 
             if (iterator.hasPrevious()) {
@@ -669,13 +750,34 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
                 iterator.next();
             }
 
-            if (result.isFinal() || result.isAbstract())
+            if ((result.isFinal() || result.isAbstract()) && !result.isEnum())
                 iterator.next();
 
             iterator.next();
         }
 
         return result;
+    }
+
+    protected void processEnumBacking(ClassStmtToken result, ListIterator<Token> iterator) {
+        Token token = nextToken(iterator);
+        if (!(token instanceof ColonToken)) {
+            iterator.previous();
+            return;
+        }
+
+        Token backing = nextTokenSensitive(iterator);
+        if (!(backing instanceof NameToken)) {
+            unexpectedToken(backing, "int or string enum backing type");
+        }
+        String name = ((NameToken) backing).getName().toLowerCase();
+        if ("int".equals(name)) {
+            result.setEnumBackingType(php.runtime.common.HintType.INT);
+        } else if ("string".equals(name)) {
+            result.setEnumBackingType(php.runtime.common.HintType.STRING);
+        } else {
+            unexpectedToken(backing, "int or string enum backing type");
+        }
     }
 
     @Override
@@ -690,7 +792,11 @@ public class ClassGenerator extends Generator<ClassStmtToken> {
             result.setNamespace(analyzer.getNamespace());
 
             processName(result, iterator);
-            processExtends(result, iterator);
+            if (result.isEnum()) {
+                processEnumBacking(result, iterator);
+            } else {
+                processExtends(result, iterator);
+            }
             processImplements(result, iterator);
             processBody(result, iterator);
             analyzer.setClazz(null);

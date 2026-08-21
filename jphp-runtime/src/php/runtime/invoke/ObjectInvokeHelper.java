@@ -33,6 +33,12 @@ final public class ObjectInvokeHelper {
 
         if (object.isNull()) {
             ClassEntity parent = env.__getParentClass(trace);
+            MethodEntity parentMethod = parent.findMethod(methodLowerName);
+            if (parentMethod != null) {
+                return InvokeHelper.callStatic(
+                        env, trace, parentMethod, env.getLateStatic(), args, true
+                );
+            }
             return InvokeHelper.callStatic(
                     env, trace, parent.getLowerName(), methodLowerName, parent.getName(), methodName, args, null, 0
             );

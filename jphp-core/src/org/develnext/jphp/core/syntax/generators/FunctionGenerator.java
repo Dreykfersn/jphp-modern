@@ -77,6 +77,7 @@ public class FunctionGenerator extends Generator<FunctionStmtToken> {
         TypeDescriptor typeDescriptor = null;
         boolean optional = false;
         Modifier promotedModifier = null;
+        boolean promotedReadOnly = false;
 
         if (next instanceof PublicStmtToken) {
             promotedModifier = Modifier.PUBLIC;
@@ -86,6 +87,14 @@ public class FunctionGenerator extends Generator<FunctionStmtToken> {
             next = nextToken(iterator);
         } else if (next instanceof PrivateStmtToken) {
             promotedModifier = Modifier.PRIVATE;
+            next = nextToken(iterator);
+        }
+
+        if (next instanceof ReadonlyStmtToken) {
+            if (promotedModifier == null) {
+                unexpectedToken(next, "promoted property visibility");
+            }
+            promotedReadOnly = true;
             next = nextToken(iterator);
         }
 
@@ -148,6 +157,7 @@ public class FunctionGenerator extends Generator<FunctionStmtToken> {
         argument.setValue(value);
         argument.setOptional(optional);
         argument.setPromotedModifier(promotedModifier);
+        argument.setPromotedReadOnly(promotedReadOnly);
         argument.setAttributes(attributes);
 
         if (argument.isPromoted() && analyzer.getFunction() != null) {

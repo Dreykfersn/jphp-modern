@@ -20,12 +20,15 @@ import php.runtime.lang.ForeachIterator;
 import php.runtime.lang.IObject;
 import php.runtime.lang.support.MagicSignatureClass;
 import php.runtime.memory.ArrayMemory;
+import php.runtime.memory.ObjectMemory;
 import php.runtime.memory.ReferenceMemory;
 import php.runtime.memory.StringMemory;
 import php.runtime.memory.support.ArrayMapEntryMemory;
 import php.runtime.reflection.support.Entity;
 import php.runtime.reflection.support.ReflectionUtils;
 import php.runtime.reflection.support.TypeChecker;
+import php.runtime.common.HintType;
+import php.runtime.lang.exception.BaseError;
 import php.runtime.wrap.ClassWrapper;
 
 import java.lang.reflect.Constructor;
@@ -41,7 +44,7 @@ public class ClassEntity extends Entity implements Cloneable {
 
     // types
     public enum Type {
-        CLASS, INTERFACE, TRAIT, CLOSURE, FUNCTION, GENERATOR
+        CLASS, INTERFACE, TRAIT, CLOSURE, FUNCTION, GENERATOR, ENUM
     }
 
     private long id;
@@ -90,6 +93,8 @@ public class ClassEntity extends Entity implements Cloneable {
 
     protected boolean isAbstract = false;
     protected boolean isFinal = false;
+    protected boolean readOnly = false;
+    protected HintType enumBackingType;
     protected Type type = Type.CLASS;
 
     protected boolean isStatic;
@@ -171,6 +176,7 @@ public class ClassEntity extends Entity implements Cloneable {
             case CLOSURE:
             case GENERATOR:
             case CLASS:
+            case ENUM:
                 methodConstruct = methods.get("__construct");
                 if (methodConstruct != null
                         && (methodConstruct.getPrototype() == null || !methodConstruct.getPrototype().isAbstractable()))
@@ -247,7 +253,42 @@ ClassReader classReader;
     }
 
     public boolean isClass() {
-        return type == Type.CLASS;
+        return type == Type.CLASS || type == Type.ENUM;
+    }
+
+    public boolean isEnum() {
+        return type == Type.ENUM;
+    }
+
+    public boolean isReadOnly() {
+        return readOnly;
+    }
+
+    public void setReadOnly(boolean readOnly) {
+        this.readOnly = readOnly;
+    }
+
+    public HintType getEnumBackingType() {
+        return enumBackingType;
+    }
+
+    public void setEnumBackingType(HintType enumBackingType) {
+        if (enumBackingType != null && enumBackingType != HintType.INT && enumBackingType != HintType.STRING) {
+            throw new IllegalArgumentException("Enum backing type must be int or string");
+        }
+        this.enumBackingType = enumBackingType;
+    }
+
+    public boolean isBackedEnum() {
+        return isEnum() && enumBackingType != null;
+    }
+
+    public List<ConstantEntity> getEnumCases() {
+        List<ConstantEntity> result = new ArrayList<ConstantEntity>();
+        for (ConstantEntity constant : constants.values()) {
+            if (constant.isOwned(this) && constant.isEnumCase()) result.add(constant);
+        }
+        return Collections.unmodifiableList(result);
     }
 
     public boolean isHiddenInCallStack() {
@@ -680,6 +721,16 @@ ClassReader classReader;
         }
 
         if (prototype != null) {
+            if (!prototype.isPrivate() && !property.isPrivate()) {
+                if (!Objects.equals(prototype.getTypeDescriptor(), property.getTypeDescriptor())) {
+                    property.setPrototype(prototype);
+                    result.addError(InvalidProperty.Kind.TYPE_MISMATCH, property);
+                }
+                if (prototype.isReadOnly() != property.isReadOnly()) {
+                    property.setPrototype(prototype);
+                    result.addError(InvalidProperty.Kind.READONLY_MISMATCH, property);
+                }
+            }
             if (property.getPrototype() != null) {
                 if (prototype.isProtected() && property.isPrivate()) {
                     result.addError(InvalidProperty.Kind.MUST_BE_PROTECTED, property);
@@ -816,6 +867,10 @@ ClassReader classReader;
             }
         }
 
+        if (isEnum()) {
+            initializeEnumCases(env);
+        }
+
         if (!traits.isEmpty()) {
             Set<ClassEntity> used = new HashSet<ClassEntity>();
             try {
@@ -827,6 +882,24 @@ ClassReader classReader;
             } catch (Throwable e) {
                 throw new CriticalException(e);
             }
+        }
+    }
+
+    protected void initializeEnumCases(Environment env) {
+        for (ConstantEntity enumCase : getEnumCases()) {
+            Memory storage = env.getOrCreateStatic(enumCase.getInternalName(), Memory.UNDEFINED);
+            if (storage.toValue() != Memory.UNDEFINED) continue;
+
+            IObject object = newObjectWithoutConstruct(env);
+            if (object == null) {
+                env.error(trace, ErrorType.E_CORE_ERROR, "Cannot initialize enum case %s::%s", name, enumCase.getName());
+                return;
+            }
+            object.getProperties().put("name", StringMemory.valueOf(enumCase.getName()));
+            if (enumBackingType != null) {
+                object.getProperties().put("value", enumCase.getEnumBackingValue());
+            }
+            storage.assign(ObjectMemory.valueOf(object));
         }
     }
 
@@ -883,6 +956,8 @@ ClassReader classReader;
             env.error(trace, "Cannot instantiate interface %s", name);
         } else if (type == Type.TRAIT) {
             env.error(trace, "Cannot instantiate trait %s", name);
+        } else if (type == Type.ENUM) {
+            env.exception(trace, BaseError.class, "Cannot instantiate enum %s", name);
         }
     }
 
@@ -950,6 +1025,9 @@ ClassReader classReader;
     }
 
     public <T extends IObject> T cloneObject(T value, Environment env, TraceInfo trace) throws Throwable {
+        if (isEnum()) {
+            env.exception(trace, BaseError.class, "Trying to clone an uncloneable object of class %s", name);
+        }
         IObject copy = this.newObjectWithoutConstruct(env);
         ForeachIterator iterator = value.getProperties().foreachIterator(false, false);
         ArrayMemory props = copy.getProperties();
@@ -1146,6 +1224,24 @@ ClassReader classReader;
 
         ArrayMemory props = object.getProperties();
 
+        if (entity != null && entity.isReadOnly()) {
+            if (entity.isInitialized(object) || callback != null) {
+                env.exception(trace, BaseError.class,
+                        "Cannot modify readonly property %s::$%s", entity.getClazz().getName(), entity.getName());
+            }
+            ClassEntity writeContext = env.getLastClassOnStack();
+            if (writeContext == null || writeContext.getId() != entity.getClazz().getId()) {
+                env.exception(trace, BaseError.class,
+                        "Cannot initialize readonly property %s::$%s from global scope",
+                        entity.getClazz().getName(), entity.getName());
+            }
+        }
+
+        if (entity == null && methodMagicSet == null && (isReadOnly() || isEnum())) {
+            env.exception(trace, BaseError.class,
+                    "Cannot create dynamic property %s::$%s", name, property);
+        }
+
         if (entity != null) {
             if (entity.setter != null) {
                 if (callback != null)
@@ -1282,6 +1378,10 @@ ClassReader classReader;
         }
 
         ArrayMemory props = object.getProperties();
+        if (entity != null && entity.isReadOnly() && entity.isInitialized(object)) {
+            env.exception(trace, BaseError.class,
+                    "Cannot unset readonly property %s::$%s", entity.getClazz().getName(), entity.getName());
+        }
         if (props == null
                 || accessFlag != 0
                 || props.removeByScalar(entity == null ? property : entity.specificName) == null) {
@@ -1489,6 +1589,11 @@ ClassReader classReader;
 
         int accessFlag = entity == null ? 0 : entity.canAccess(env);
 
+        if (entity != null && entity.isReadOnly()) {
+            env.exception(trace, BaseError.class,
+                    "Cannot modify readonly property %s::$%s", entity.getClazz().getName(), entity.getName());
+        }
+
         ArrayMemory props = object.getProperties();
         value = props == null || accessFlag != 0 ? null : props.getByScalar(entity == null ? property : entity.specificName);
 
@@ -1497,6 +1602,16 @@ ClassReader classReader;
         }
 
         if (value == null) {
+            if (entity != null && entity.isTyped()) {
+                if (!entity.getTypeDescriptor().allowsNull()) {
+                    env.exception(trace, BaseError.class,
+                            "Cannot access uninitialized non-nullable property %s::$%s by reference",
+                            entity.getClazz().getName(), entity.getName());
+                }
+                value = object.getProperties().refOfIndex(entity.specificName);
+                value.assign(Memory.NULL);
+            }
+
             if (methodMagicGet != null) {
                 Memory altResult = getProperty(env, trace, object, property, callCache, cacheIndex);
 
@@ -1505,7 +1620,9 @@ ClassReader classReader;
                 }
             }
 
-            value = props == null ? new ReferenceMemory() : object.getProperties().refOfIndex(property);
+            if (value == null) {
+                value = props == null ? new ReferenceMemory() : object.getProperties().refOfIndex(property);
+            }
 
             if (methodMagicGet != null || methodMagicSet != null) {
                 env.error(trace,
@@ -1514,7 +1631,7 @@ ClassReader classReader;
             }
         }
 
-        return value;
+        return entity == null ? value : entity.getTypedReference(env, trace, value);
     }
 
     public Memory getProperty(Environment env, TraceInfo trace, IObject object, String property,
@@ -1709,7 +1826,10 @@ ClassReader classReader;
     }
 
     public static class InvalidProperty {
-        public enum Kind {MUST_BE_PROTECTED, MUST_BE_PUBLIC, STATIC_AS_NON_STATIC, NON_STATIC_AS_STATIC}
+        public enum Kind {
+            MUST_BE_PROTECTED, MUST_BE_PUBLIC, STATIC_AS_NON_STATIC, NON_STATIC_AS_STATIC,
+            TYPE_MISMATCH, READONLY_MISMATCH
+        }
 
         public final Kind kind;
         public final PropertyEntity property;
@@ -1809,6 +1929,26 @@ ClassReader classReader;
                                         el.property.clazz.getName(),
                                         el.property.getName()
                                 ),
+                                el.property.getTrace()
+                        );
+                        break;
+                    case TYPE_MISMATCH:
+                        e = new FatalException(
+                                String.format("Type of %s::$%s must be %s (as in class %s)",
+                                        el.property.clazz.getName(), el.property.getName(),
+                                        el.property.getPrototype().getTypeDescriptor() == null
+                                                ? "untyped"
+                                                : el.property.getPrototype().getTypeDescriptor().toString(),
+                                        el.property.getPrototype().getClazz().getName()),
+                                el.property.getTrace()
+                        );
+                        break;
+                    case READONLY_MISMATCH:
+                        e = new FatalException(
+                                String.format("Cannot redeclare %s property %s::$%s as %s",
+                                        el.property.getPrototype().isReadOnly() ? "readonly" : "non-readonly",
+                                        el.property.clazz.getName(), el.property.getName(),
+                                        el.property.isReadOnly() ? "readonly" : "non-readonly"),
                                 el.property.getTrace()
                         );
                         break;

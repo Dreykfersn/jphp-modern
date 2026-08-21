@@ -305,6 +305,10 @@ public class ExpressionStmtCompiler extends StmtCompiler {
                     entity = compiler.getModule().findClass(clazz);
                 }
 
+                if (entity == null && clazz != null) {
+                    entity = compiler.getEnvironment().fetchClass(clazz, true);
+                }
+
                 if (entity == null && method.clazz.entity != null && method.clazz.entity.getName().equalsIgnoreCase(clazz))
                     entity = method.clazz.entity;
 

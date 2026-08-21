@@ -10,6 +10,7 @@ import php.runtime.exceptions.support.ErrorType;
 import php.runtime.invoke.ObjectInvokeHelper;
 import php.runtime.lang.IObject;
 import php.runtime.memory.ArrayMemory;
+import php.runtime.memory.helper.ProxyReferenceMemory;
 import php.runtime.reflection.support.Entity;
 import php.runtime.reflection.support.TypeChecker;
 import php.runtime.reflection.support.TypeDescriptor;
@@ -25,6 +26,7 @@ public class PropertyEntity extends Entity {
     private Memory defaultValue;
     private TypeDescriptor typeDescriptor;
     private boolean promoted;
+    private boolean readOnly;
     protected DocumentComment docComment;
 
     protected boolean isStatic;
@@ -124,8 +126,21 @@ public class PropertyEntity extends Entity {
         this.promoted = promoted;
     }
 
+    public boolean isReadOnly() {
+        return readOnly;
+    }
+
+    public void setReadOnly(boolean readOnly) {
+        this.readOnly = readOnly;
+    }
+
     public boolean isInitialized(IObject object) {
         return object != null && object.getProperties().getByScalar(specificName) != null;
+    }
+
+    public boolean isInitialized(Environment env) {
+        Memory value = env.getStatic(specificName);
+        return value == null ? !isUninitializedByDefault() : !value.toValue().isUndefined();
     }
 
     public Modifier getModifier() {
@@ -274,7 +289,7 @@ public class PropertyEntity extends Entity {
         return true;
     }
 
-    public boolean isReadOnly() {
+    public boolean isNativeReadOnly() {
         return getter == null && setter != null;
     }
 
@@ -292,10 +307,16 @@ public class PropertyEntity extends Entity {
         propertyEntity.setSetter(setter);
         propertyEntity.setTypeDescriptor(typeDescriptor);
         propertyEntity.setPromoted(promoted);
+        propertyEntity.setReadOnly(readOnly);
         return propertyEntity;
     }
 
     public Memory assignValue(Environment env, TraceInfo trace, Object object, String name, Memory value) {
+        Memory assigned = validateValue(env, trace, value);
+        return ((IObject) object).getProperties().refOfIndex(specificName).assign(assigned);
+    }
+
+    protected Memory validateValue(Environment env, TraceInfo trace, Memory value) {
         Memory assigned = value;
         if (typeDescriptor != null) {
             TypeChecker checker = TypeChecker.of(typeDescriptor);
@@ -317,14 +338,63 @@ public class PropertyEntity extends Entity {
                 );
             }
         }
-        return ((IObject) object).getProperties().refOfIndex(specificName).assign(assigned);
+        return assigned;
+    }
+
+    public Memory assignValueReflective(Environment env, TraceInfo trace, IObject object, Memory value) {
+        if (readOnly && isInitialized(object)) {
+            env.exception(trace, BaseError.class,
+                    "Cannot modify readonly property %s::$%s", clazz.getName(), getName());
+        }
+        return assignValue(env, trace, object, getName(), value);
+    }
+
+    public Memory getTypedReference(final Environment env, final TraceInfo trace, final Memory storage) {
+        if (!isTyped()) {
+            return storage;
+        }
+        return new ProxyReferenceMemory(new ProxyReferenceMemory.Handler() {
+            @Override
+            public Memory get() {
+                return storage.toValue();
+            }
+
+            @Override
+            public void set(Memory value) {
+                storage.assign(validateValue(env, trace, value));
+            }
+        });
     }
 
     public Memory getStaticValue(Environment env, TraceInfo trace) {
-        return env.getOrCreateStatic(
-                specificName,
-                getDefaultValue(env).toImmutable()
-        );
+        Memory initial = isUninitializedByDefault()
+                ? Memory.UNDEFINED
+                : getDefaultValue(env).toImmutable();
+        final Memory storage = env.getOrCreateStatic(specificName, initial);
+        if (!isTyped()) {
+            return storage;
+        }
+        return new ProxyReferenceMemory(new ProxyReferenceMemory.Handler() {
+            @Override
+            public Memory get() {
+                Memory value = storage.toValue();
+                if (value.isUndefined()) {
+                    env.exception(
+                            trace,
+                            BaseError.class,
+                            "Typed static property %s::$%s must not be accessed before initialization",
+                            clazz.getName(),
+                            getName()
+                    );
+                }
+                return value;
+            }
+
+            @Override
+            public void set(Memory value) {
+                storage.assign(validateValue(env, trace, value));
+            }
+        });
     }
 
     public Memory getValue(Environment env, TraceInfo trace, Object object) throws Throwable {

@@ -148,6 +148,29 @@ public class Deserializer {
                         return Memory.NULL;
                     } else
                         return error(i, length);
+                case 'E':
+                    if (i + 1 >= length || input.charAt(i + 1) != ':') {
+                        return error(i, length);
+                    }
+                    Memory encodedCase = readString(input, i + 2, ';');
+                    if (!encodedCase.isString()) {
+                        return Memory.NULL;
+                    }
+                    String enumAndCase = encodedCase.toString();
+                    int separator = enumAndCase.lastIndexOf(':');
+                    if (separator <= 0 || separator == enumAndCase.length() - 1) {
+                        return error(i, length);
+                    }
+                    ClassEntity enumClass = env.fetchClass(enumAndCase.substring(0, separator), true);
+                    if (enumClass == null || !enumClass.isEnum()) {
+                        return error(i, length);
+                    }
+                    php.runtime.reflection.ConstantEntity enumCase =
+                            enumClass.findConstant(enumAndCase.substring(separator + 1));
+                    if (enumCase == null || !enumCase.isEnumCase()) {
+                        return error(i, length);
+                    }
+                    return enumCase.getValue(env);
                 case 'i': type = Memory.Type.INT;
                 case 'd': if (type == null) type = Memory.Type.DOUBLE;
                 case 'b': if (type == null) type = Memory.Type.BOOL;
@@ -232,6 +255,10 @@ public class Deserializer {
                             if (classEntity == null){
                                 env.error(trace, ErrorType.E_ERROR, Messages.ERR_CLASS_NOT_FOUND, memory.toString());
                                 return Memory.NULL;
+                            }
+                            if (classEntity.isEnum()) {
+                                env.exception(trace, "Unserialization of enum %s via object payload is not allowed",
+                                        classEntity.getName());
                             }
 
                             try {

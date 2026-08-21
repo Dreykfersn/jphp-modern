@@ -24,6 +24,7 @@ public class ReflectionClass extends Reflection {
     public final static int IS_IMPLICIT_ABSTRACT = 16;
     public final static int IS_EXPLICIT_ABSTRACT = 32;
     public final static int IS_FINAL = 64;
+    public final static int IS_READONLY = 65536;
 
     protected ClassEntity entity;
 
@@ -246,6 +247,8 @@ public class ReflectionClass extends Reflection {
             mod |= IS_FINAL;
         if (entity.isAbstract())
             mod |= IS_EXPLICIT_ABSTRACT;
+        if (entity.isReadOnly())
+            mod |= IS_READONLY;
 
         return LongMemory.valueOf(mod);
     }
@@ -265,6 +268,16 @@ public class ReflectionClass extends Reflection {
     @Signature
     public Memory isNamespace(Environment env, Memory... args) {
         return entity.isNamespace() ? Memory.TRUE : Memory.FALSE;
+    }
+
+    @Signature
+    public Memory isEnum(Environment env, Memory... args) {
+        return entity.isEnum() ? Memory.TRUE : Memory.FALSE;
+    }
+
+    @Signature
+    public Memory isReadOnly(Environment env, Memory... args) {
+        return entity.isReadOnly() ? Memory.TRUE : Memory.FALSE;
     }
 
     private boolean checkModifiers(PropertyEntity prop, int mod) {
@@ -443,7 +456,7 @@ public class ReflectionClass extends Reflection {
 
     @Signature
     public Memory isCloneable(Environment env, Memory... args) {
-        if (!entity.isClass())
+        if (!entity.isClass() || entity.isEnum())
             return Memory.FALSE;
 
         if (entity.methodMagicClone == null || entity.methodMagicClone.isPublic())
@@ -468,7 +481,7 @@ public class ReflectionClass extends Reflection {
 
     @Signature
     public Memory isInstantiable(Environment env, Memory... args) {
-        if (entity.isClass() && !entity.isAbstract()) {
+        if (entity.isClass() && !entity.isEnum() && !entity.isAbstract()) {
             return entity.methodConstruct == null || !entity.methodConstruct.isPrivate() ? Memory.TRUE : Memory.FALSE;
         } else
             return Memory.FALSE;

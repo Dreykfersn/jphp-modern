@@ -45,8 +45,8 @@ public class PropertyDumper extends Dumper<PropertyEntity> {
         print.writeMemory(entity.getDefaultValue());
 
         // raw
-        print.writeRawData(EntityMetadataCodec.encode(
-                entity.getTypeDescriptor(), entity.isPromoted(), entity.getAttributes()
+        print.writeRawData(EntityMetadataCodec.encodeProperty(
+                entity.getTypeDescriptor(), entity.isPromoted(), entity.getAttributes(), entity.isReadOnly()
         ));
     }
 
@@ -68,6 +68,7 @@ public class PropertyDumper extends Dumper<PropertyEntity> {
             property.setTypeDescriptor(metadata.getTypeDescriptor());
         }
         property.setPromoted(metadata.isPromoted());
+        property.setReadOnly(metadata.isReadOnly());
         property.setAttributes(metadata.getAttributes());
         return property;
     }

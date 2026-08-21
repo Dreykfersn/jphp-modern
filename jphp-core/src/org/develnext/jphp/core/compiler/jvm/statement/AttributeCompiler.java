@@ -25,10 +25,10 @@ final class AttributeCompiler {
                 List<Memory> arguments = new ArrayList<Memory>();
                 for (ExprStmtToken expression : item.getArguments()) {
                     Memory value = expressions.writeExpression(expression, true, true, false);
-                    if (value == null || value.isArray() || value.isObject() || value.isResource()) {
+                    if (value == null || value.isObject() || value.isResource()) {
                         compiler.getEnvironment().error(
                                 expression.toTraceInfo(compiler.getContext()), ErrorType.E_COMPILE_ERROR,
-                                "Attribute argument must be a constant scalar expression"
+                                "Attribute argument must be a constant expression"
                         );
                     }
                     arguments.add(value.toImmutable());

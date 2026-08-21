@@ -691,6 +691,10 @@ public class SimpleExprGenerator extends Generator<ExprStmtToken> {
             iterator.previous();
         }
 
+        if (isRef) {
+            return new DynamicAccessGetRefExprToken(result);
+        }
+
         return result;
     }
 

@@ -138,7 +138,7 @@ public final class TypeDescriptor {
 
     public boolean isBuiltin() {
         if (kind == Kind.BUILTIN) {
-            return builtinType != HintType.SELF;
+            return builtinType != HintType.SELF && builtinType != HintType.STATIC;
         }
         return kind == Kind.NULLABLE && getNestedType().isBuiltin();
     }

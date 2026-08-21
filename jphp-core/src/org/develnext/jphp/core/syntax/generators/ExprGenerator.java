@@ -386,6 +386,15 @@ public class ExprGenerator extends Generator<ExprStmtToken> {
     }
 
     protected void processReturn(ReturnStmtToken result, ListIterator<Token> iterator){
+        if (analyzer.getFunction() != null
+                && analyzer.getFunction().getReturnHintType() == php.runtime.common.HintType.NEVER) {
+            analyzer.getEnvironment().error(
+                    result.toTraceInfo(analyzer.getContext()),
+                    php.runtime.exceptions.support.ErrorType.E_COMPILE_ERROR,
+                    "A never-returning function must not return"
+            );
+        }
+
         Token next = nextToken(iterator);
 
         if (next instanceof SemicolonToken) {

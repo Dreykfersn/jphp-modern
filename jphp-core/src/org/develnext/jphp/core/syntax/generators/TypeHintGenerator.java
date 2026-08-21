@@ -10,6 +10,8 @@ import org.develnext.jphp.core.tokenizer.token.expr.operator.ValueIfElseToken;
 import org.develnext.jphp.core.tokenizer.token.expr.value.NameToken;
 import org.develnext.jphp.core.tokenizer.token.expr.value.NullExprToken;
 import org.develnext.jphp.core.tokenizer.token.expr.value.SelfExprToken;
+import org.develnext.jphp.core.tokenizer.token.expr.value.ParentExprToken;
+import org.develnext.jphp.core.tokenizer.token.expr.value.StaticExprToken;
 import org.develnext.jphp.core.tokenizer.token.expr.value.VariableExprToken;
 import php.runtime.common.HintType;
 import php.runtime.reflection.support.TypeDescriptor;
@@ -73,7 +75,8 @@ public class TypeHintGenerator extends Generator<Token> {
             Member member = parseAtomic(atomic, iterator, usage);
             if (member.descriptor.getKind() == TypeDescriptor.Kind.BUILTIN
                     && (member.descriptor.getBuiltinType() == HintType.NULL
-                    || member.descriptor.getBuiltinType() == HintType.MIXED)) {
+                    || member.descriptor.getBuiltinType() == HintType.MIXED
+                    || member.descriptor.getBuiltinType() == HintType.NEVER)) {
                 unexpectedToken(atomic, "nullable non-void type");
             }
             if (isUnion(member.next) || isIntersection(member.next, iterator, usage)) {
@@ -158,20 +161,28 @@ public class TypeHintGenerator extends Generator<Token> {
 
     private Member parseAtomic(Token token, ListIterator<Token> iterator, Usage usage) {
         TypeDescriptor descriptor;
-        if (token instanceof SelfExprToken) {
+        if (token instanceof StaticExprToken) {
+            if (usage != Usage.RETURN || analyzer.getClazz() == null) {
+                unexpectedToken(token, "static return type");
+            }
+            descriptor = TypeDescriptor.builtin(HintType.STATIC);
+        } else if (token instanceof SelfExprToken) {
             if (analyzer.getClazz() == null || analyzer.getClazz().isTrait()) {
                 descriptor = TypeDescriptor.builtin(HintType.SELF);
             } else {
                 descriptor = TypeDescriptor.className(analyzer.getClazz().getFulledName());
             }
+        } else if (token instanceof ParentExprToken) {
+            if (analyzer.getClazz() == null || analyzer.getClazz().getExtend() == null) {
+                unexpectedToken(token, "parent type in a derived class");
+            }
+            descriptor = TypeDescriptor.className(analyzer.getClazz().getExtend().getName().getName());
         } else if (token instanceof NullExprToken) {
             descriptor = TypeDescriptor.builtin(HintType.NULL);
         } else if (token instanceof NameToken) {
             String source = ((NameToken) token).getName();
             HintType builtin = builtin(source);
-            if (builtin == null && "never".equalsIgnoreCase(source)) {
-                unexpectedToken(token, "supported declared type");
-            }
+            if (builtin == null && "never".equalsIgnoreCase(source)) builtin = HintType.NEVER;
             descriptor = builtin == null
                     ? TypeDescriptor.className(analyzer.getRealName((NameToken) token).getName())
                     : TypeDescriptor.builtin(builtin);
@@ -201,7 +212,14 @@ public class TypeHintGenerator extends Generator<Token> {
         if (usage != Usage.RETURN && type == HintType.VOID) {
             unexpectedToken(token, "non-void type");
         }
-        if (usage == Usage.PROPERTY && (type == HintType.CALLABLE || type == HintType.VOID)) {
+        if (type == HintType.NEVER && usage != Usage.RETURN) {
+            unexpectedToken(token, "never return type");
+        }
+        if (type == HintType.STATIC && usage != Usage.RETURN) {
+            unexpectedToken(token, "static return type");
+        }
+        if (usage == Usage.PROPERTY && (type == HintType.CALLABLE || type == HintType.VOID
+                || type == HintType.NEVER || type == HintType.STATIC)) {
             unexpectedToken(token, "valid property type");
         }
     }
@@ -226,6 +244,10 @@ public class TypeHintGenerator extends Generator<Token> {
             if (member.getKind() == TypeDescriptor.Kind.BUILTIN
                     && member.getBuiltinType() == HintType.VOID) {
                 unexpectedToken(token, "non-void union member");
+            }
+            if (member.getKind() == TypeDescriptor.Kind.BUILTIN
+                    && member.getBuiltinType() == HintType.NEVER) {
+                unexpectedToken(token, "standalone never type");
             }
             if (member.getKind() == TypeDescriptor.Kind.NULLABLE) {
                 unexpectedToken(token, "T|null instead of nullable union member");

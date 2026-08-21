@@ -23,6 +23,7 @@ public class ReflectionProperty extends Reflection implements Reflector {
     public final static int IS_PUBLIC = 256;
     public final static int IS_PROTECTED = 512;
     public final static int IS_PRIVATE = 1024;
+    public final static int IS_READONLY = 128;
 
     protected PropertyEntity entity;
     protected boolean hackAccess = false;
@@ -102,6 +103,9 @@ public class ReflectionProperty extends Reflection implements Reflector {
         if (entity.isPublic())
             mod += IS_PUBLIC;
 
+        if (entity.isReadOnly())
+            mod += IS_READONLY;
+
         return LongMemory.valueOf(mod);
     }
 
@@ -134,7 +138,7 @@ public class ReflectionProperty extends Reflection implements Reflector {
     @Signature(@Arg(value = "object", optional = @Optional(value = "NULL")))
     public Memory isInitialized(Environment env, Memory... args) {
         if (entity.isStatic()) {
-            return entity.getDefaultValue() != null ? Memory.TRUE : Memory.FALSE;
+            return entity.isInitialized(env) ? Memory.TRUE : Memory.FALSE;
         }
         if (!args[0].isObject()) {
             return Memory.FALSE;
@@ -205,6 +209,11 @@ public class ReflectionProperty extends Reflection implements Reflector {
         return entity.isPromoted() ? Memory.TRUE : Memory.FALSE;
     }
 
+    @Signature
+    public Memory isReadOnly(Environment env, Memory... args) {
+        return entity.isReadOnly() ? Memory.TRUE : Memory.FALSE;
+    }
+
     @Signature(@Arg("accessible"))
     public Memory setAccessible(Environment env, Memory... args){
         hackAccess = args[0].toBoolean();
@@ -230,7 +239,7 @@ public class ReflectionProperty extends Reflection implements Reflector {
             entity.getClazz().getStaticProperty(env, env.trace(), entity.getName(), true, false, null, null, 0, false).assign(args[1]);
         } else {
             if (arg.isObject()){
-                entity.assignValue(env, env.trace(), arg.toValue(ObjectMemory.class).value, entity.getSpecificName(), args[1]);
+                entity.assignValueReflective(env, env.trace(), arg.toValue(ObjectMemory.class).value, args[1]);
             } else
                 exception(env, "Argument 1 must be object, given %s", arg.getRealType().toString());
         }

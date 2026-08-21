@@ -6,6 +6,7 @@ import php.runtime.env.Context;
 import php.runtime.env.Environment;
 import php.runtime.invoke.ObjectInvokeHelper;
 import php.runtime.reflection.support.Entity;
+import php.runtime.common.HintType;
 
 public class ConstantEntity extends Entity {
 
@@ -16,6 +17,8 @@ public class ConstantEntity extends Entity {
     protected DocumentComment docComment;
     protected Memory value;
     public final boolean caseSensitise;
+    protected boolean enumCase;
+    protected Memory enumBackingValue;
 
     public ConstantEntity(Context context) {
         super(context);
@@ -81,9 +84,14 @@ public class ConstantEntity extends Entity {
     }
 
     public Memory getValue(Environment env){
-        if (value == null)
-            return env.getStatic(internalName).toValue();
-        else
+        if (value == null) {
+            Memory result = env.getStatic(internalName);
+            if (enumCase && (result == null || result.toValue() == Memory.UNDEFINED)) {
+                clazz.initializeEnumCases(env);
+                result = env.getStatic(internalName);
+            }
+            return result == null ? Memory.NULL : result.toValue();
+        } else
             return value;
     }
 
@@ -91,6 +99,22 @@ public class ConstantEntity extends Entity {
         synchronized (this){
             this.value = value;
         }
+    }
+
+    public boolean isEnumCase() {
+        return enumCase;
+    }
+
+    public void setEnumCase(boolean enumCase) {
+        this.enumCase = enumCase;
+    }
+
+    public Memory getEnumBackingValue() {
+        return enumBackingValue;
+    }
+
+    public void setEnumBackingValue(Memory enumBackingValue) {
+        this.enumBackingValue = enumBackingValue == null ? null : enumBackingValue.toImmutable();
     }
 
     public boolean isCaseSensitise() {

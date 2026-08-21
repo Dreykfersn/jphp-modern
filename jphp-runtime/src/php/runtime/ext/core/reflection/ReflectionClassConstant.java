@@ -23,7 +23,7 @@ public class ReflectionClassConstant extends BaseObject {
     public final static int IS_PROTECTED = 512 ;
     public final static int IS_PRIVATE = 1024 ;
 
-    private ConstantEntity entity;
+    protected ConstantEntity entity;
 
     public ReflectionClassConstant(Environment env, ConstantEntity constantEntity) {
         super(env);
@@ -57,6 +57,11 @@ public class ReflectionClassConstant extends BaseObject {
         }
 
         return Memory.UNDEFINED;
+    }
+
+    @Signature
+    public String getName() {
+        return entity.getName();
     }
 
     @Signature
@@ -96,6 +101,20 @@ public class ReflectionClassConstant extends BaseObject {
     @Signature
     public Memory getValue(Environment env) {
         return entity.getValue(env).toImmutable();
+    }
+
+    @Signature({
+            @Arg(value = "name", optional = @php.runtime.annotation.Reflection.Optional("NULL")),
+            @Arg(value = "flags", type = HintType.INT,
+                    optional = @php.runtime.annotation.Reflection.Optional(value = "0", type = HintType.INT))
+    })
+    public Memory getAttributes(Environment env, Memory... args) {
+        return ReflectionAttribute.attributes(env, entity, 16, args);
+    }
+
+    @Signature
+    public boolean isEnumCase() {
+        return entity.isEnumCase();
     }
 
     @Signature
